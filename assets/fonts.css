@@ -1,0 +1,25 @@
+/* HarmonyOS Sans SC 子集字体（常用汉字 + 本站用字），
+   用于通过 HTTP(S) 访问时按需加载。字体授权见 fonts/LICENSE.txt。 */
+@font-face {
+  font-family: "HarmonyOS Sans SC";
+  src: url("fonts/HarmonyOS_Sans_SC_Regular.subset.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "HarmonyOS Sans SC";
+  src: url("fonts/HarmonyOS_Sans_SC_Medium.subset.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "HarmonyOS Sans SC";
+  src: url("fonts/HarmonyOS_Sans_SC_Bold.subset.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

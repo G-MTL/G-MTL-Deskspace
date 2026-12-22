@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcf8f4" id="themeColorMeta">
+  <meta name="description" content="重原的桌面（G-MTL's Desksapce）——一个安静的个人博客框架。">
+  <title>重原的桌面（G-MTL's Desksapce）</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <script>
+    (function () {
+      // 在首次绘制前恢复外观与界面语言，避免主题闪烁。
+      var storedTheme = null;
+      var storedLanguage = null;
+      try {
+        storedTheme = localStorage.getItem("zydesk-framework-theme");
+        storedLanguage = localStorage.getItem("zydesk-framework-language");
+      } catch (error) {}
+
+      var themePreference =
+        storedTheme === "light" || storedTheme === "dark" || storedTheme === "system"
+          ? storedTheme
+          : "system";
+      var dark =
+        themePreference === "dark" ||
+        (themePreference === "system" &&
+          window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      if (storedLanguage === "en" || storedLanguage === "zh-CN") {
+        document.documentElement.lang = storedLanguage;
+      }
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute("content", dark ? "#141112" : "#fcf8f4");
+
+      // HTTP 环境按需加载字体文件；直接双击打开时改用内嵌字体，避免 file:// 跨源限制。
+      var link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = location.protocol === "file:" ? "assets/fonts-inline.css" : "assets/fonts.css";
+      document.head.appendChild(link);
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skipToContent">跳到正文</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9Z"/></symbol>
+    <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5V10"/><path d="M4.6 11h16.2a1.5 1.5 0 0 1 1.45 1.88l-1.25 4.9A2.5 2.5 0 0 1 18.58 19H6a2.5 2.5 0 0 1-2.43-1.9l-1.25-4.1A1.5 1.5 0 0 1 4.6 11Z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7.2l4.3 4.3v12.7H6.5z"/><path d="M13.5 3.5V8h4.5M9.2 12.5h5.6M9.2 16h4.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="10.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.5H7A2.5 2.5 0 0 0 4.5 7v6.5A2.5 2.5 0 0 0 7 16h1.5"/></symbol>
+    <symbol id="i-check" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8L19 12 8.5 5.6Z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10.4 13.6a4 4 0 0 0 5.6 0l2.6-2.6a4 4 0 0 0-5.6-5.6l-1.3 1.3"/><path d="M13.6 10.4a4 4 0 0 0-5.6 0l-2.6 2.6a4 4 0 0 0 5.6 5.6l1.3-1.3"/></symbol>
+    <symbol id="i-bilibili" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="4"/><path d="m8 3.5 3 3.5M16 3.5 13 7M9 12.3v2M15 12.3v2"/></symbol>
+    <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="4"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-vimeo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3.6 8.5c1.8-1.6 3.6-2.5 5.2-2.6.8 1.2 1.3 2.8 1.5 4.9.6 2.6 1.3 3.9 2.2 3.9.7 0 1.5-.9 2.2-2.5.8-1.7 1.2-3 1.2-3.9 0-1-.4-1.5-1.4-1.7.5-.8 1.3-1.3 2.4-1.3 1.7 0 2.6 1 2.6 2.8 0 1.3-.5 2.7-1.5 4.3-1.2 2.2-2.5 3.7-3.7 4.8-1.3 1-2.5 1.4-3.7 1.4-1.8 0-2.9-1.3-3.5-3.6-.4-1.2-.7-2.4-.8-3.6-.2-1.3-.5-2.2-.8-2.7-.2-.5-.6-.7-1.2-.8L3.6 8.5Z"/></symbol>
+    <symbol id="i-xiaohongshu" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M22.405 9.879c.002.016.01.02.07.019h.725a.797.797 0 0 0 .78-.972.794.794 0 0 0-.884-.618.795.795 0 0 0-.692.794c0 .101-.002.666.001.777zm-11.509 4.808c-.203.001-1.353.004-1.685.003a2.528 2.528 0 0 1-.766-.126.025.025 0 0 0-.03.014L7.7 16.127a.025.025 0 0 0 .01.032c.111.06.336.124.495.124.66.01 1.32.002 1.981 0 .01 0 .02-.006.023-.015l.712-1.545a.025.025 0 0 0-.024-.036zM.477 9.91c-.071 0-.076.002-.076.01a.834.834 0 0 0-.01.08c-.027.397-.038.495-.234 3.06-.012.24-.034.389-.135.607-.026.057-.033.042.003.112.046.092.681 1.523.787 1.74.008.015.011.02.017.02.008 0 .033-.026.047-.044.147-.187.268-.391.371-.606.306-.635.44-1.325.486-1.706.014-.11.021-.22.03-.33l.204-2.616.022-.293c.003-.029 0-.033-.03-.034zm7.203 3.757a1.427 1.427 0 0 1-.135-.607c-.004-.084-.031-.39-.235-3.06a.443.443 0 0 0-.01-.082c-.004-.011-.052-.008-.076-.008h-1.48c-.03.001-.034.005-.03.034l.021.293c.076.982.153 1.964.233 2.946.05.4.186 1.085.487 1.706.103.215.223.419.37.606.015.018.037.051.048.049.02-.003.742-1.642.804-1.765.036-.07.03-.055.003-.112zm3.861-.913h-.872a.126.126 0 0 1-.116-.178l1.178-2.625a.025.025 0 0 0-.023-.035l-1.318-.003a.148.148 0 0 1-.135-.21l.876-1.954a.025.025 0 0 0-.023-.035h-1.56c-.01 0-.02.006-.024.015l-.926 2.068c-.085.169-.314.634-.399.938a.534.534 0 0 0-.02.191.46.46 0 0 0 .23.378.981.981 0 0 0 .46.119h.59c.041 0-.688 1.482-.834 1.972a.53.53 0 0 0-.023.172.465.465 0 0 0 .23.398c.15.092.342.12.475.12l1.66-.001c.01 0 .02-.006.023-.015l.575-1.28a.025.025 0 0 0-.024-.035zm-6.93-4.937H3.1a.032.032 0 0 0-.034.033c0 1.048-.01 2.795-.01 6.829 0 .288-.269.262-.28.262h-.74c-.04.001-.044.004-.04.047.001.037.465 1.064.555 1.263.01.02.03.033.051.033.157.003.767.009.938-.014.153-.02.3-.06.438-.132.3-.156.49-.419.595-.765.052-.172.075-.353.075-.533.002-2.33 0-4.66-.007-6.991a.032.032 0 0 0-.032-.032zm11.784 6.896c0-.014-.01-.021-.024-.022h-1.465c-.048-.001-.049-.002-.05-.049v-4.66c0-.072-.005-.07.07-.07h.863c.08 0 .075.004.075-.074V8.393c0-.082.006-.076-.08-.076h-3.5c-.064 0-.075-.006-.075.073v1.445c0 .083-.006.077.08.077h.854c.075 0 .07-.004.07.07v4.624c0 .095.008.084-.085.084-.37 0-1.11-.002-1.304 0-.048.001-.06.03-.06.03l-.697 1.519s-.014.025-.008.036c.006.01.013.008.058.008 1.748.003 3.495.002 5.243.002.03-.001.034-.006.035-.033v-1.539zm4.177-3.43c0 .013-.007.023-.02.024-.346.006-.692.004-1.037.004-.014-.002-.022-.01-.022-.024-.005-.434-.007-.869-.01-1.303 0-.072-.006-.071.07-.07l.733-.003c.041 0 .081.002.12.015.093.025.16.107.165.204.006.431.002 1.153.001 1.153zm2.67.244a1.953 1.953 0 0 0-.883-.222h-.18c-.04-.001-.04-.003-.042-.04V10.21c0-.132-.007-.263-.025-.394a1.823 1.823 0 0 0-.153-.53 1.533 1.533 0 0 0-.677-.71 2.167 2.167 0 0 0-1-.258c-.153-.003-.567 0-.72 0-.07 0-.068.004-.068-.065V7.76c0-.031-.01-.041-.046-.039H17.93s-.016 0-.023.007c-.006.006-.008.012-.008.023v.546c-.008.036-.057.015-.082.022h-.95c-.022.002-.028.008-.03.032v1.481c0 .09-.004.082.082.082h.913c.082 0 .072.128.072.128V11.19s.003.117-.06.117h-1.482c-.068 0-.06.082-.06.082v1.445s-.01.068.064.068h1.457c.082 0 .076-.006.076.079v3.225c0 .088-.007.081.082.081h1.43c.09 0 .082.007.082-.08v-3.27c0-.029.006-.035.033-.035l2.323-.003c.098 0 .191.02.28.061a.46.46 0 0 1 .274.407c.008.395.003.79.003 1.185 0 .259-.107.367-.33.367h-1.218c-.023.002-.029.008-.028.033.184.437.374.871.57 1.303a.045.045 0 0 0 .04.026c.17.005.34.002.51.003.15-.002.517.004.666-.01a2.03 2.03 0 0 0 .408-.075c.59-.18.975-.698.976-1.313v-1.981c0-.128-.01-.254-.034-.38 0 .078-.029-.641-.724-.998z"/></symbol>
+    <symbol id="i-douyin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></symbol>
+    <symbol id="i-sun" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-226.5 56.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM80-440q-17 0-28.5-11.5T40-480q0-17 11.5-28.5T80-520h80q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440H80Zm720 0q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520h80q17 0 28.5 11.5T920-480q0 17-11.5 28.5T880-440h-80ZM451.5-771.5Q440-783 440-800v-80q0-17 11.5-28.5T480-920q17 0 28.5 11.5T520-880v80q0 17-11.5 28.5T480-760q-17 0-28.5-11.5Zm0 720Q440-63 440-80v-80q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160v80q0 17-11.5 28.5T480-40q-17 0-28.5-11.5ZM226-678l-43-42q-12-11-11.5-28t11.5-29q12-12 29-12t28 12l42 43q11 12 11 28t-11 28q-11 12-27.5 11.5T226-678Zm494 495-42-43q-11-12-11-28.5t11-27.5q11-12 27.5-11.5T734-282l43 42q12 11 11.5 28T777-183q-12 12-29 12t-28-12Zm-42-495q-12-11-11.5-27.5T678-734l42-43q11-12 28-11.5t29 11.5q12 12 12 29t-12 28l-43 42q-12 11-28 11t-28-11ZM183-183q-12-12-12-29t12-28l43-42q12-11 28.5-11t27.5 11q12 11 11.5 27.5T282-226l-42 43q-11 12-28 11.5T183-183Zm297-297Z"/></symbol>
+    <symbol id="i-moon" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z"/></symbol>
+    <symbol id="i-system" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M408-412h146l25 73q3 8 10.5 13.5T606-320q15 0 23.5-12.5T633-359L519-661q-3-9-11-14t-17-5h-22q-9 0-17 5t-11 14L327-360q-5 14 3.5 27t24.5 13q10 0 17.5-5.5T383-340l25-72Zm18-52 52-150h4l52 150H426Zm-80 304H240q-33 0-56.5-23.5T160-240v-106l-77-78q-11-12-17-26.5T60-480q0-15 6-29.5T83-536l77-78v-106q0-33 23.5-56.5T240-800h106l78-77q12-11 26.5-17t29.5-6q15 0 29.5 6t26.5 17l78 77h106q33 0 56.5 23.5T800-720v106l77 78q11 12 17 26.5t6 29.5q0 15-6 29.5T877-424l-77 78v106q0 33-23.5 56.5T720-160H614l-78 77q-12 11-26.5 17T480-60q-15 0-29.5-6T424-83l-78-77Zm34-80 100 100 100-100h140v-140l100-100-100-100v-140H580L480-820 380-720H240v140L140-480l100 100v140h140Zm100-240Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M325-111.5q-73-31.5-127.5-86t-86-127.5Q80-398 80-480.5t31.5-155q31.5-72.5 86-127t127.5-86Q398-880 480.5-880t155 31.5q72.5 31.5 127 86t86 127Q880-563 880-480.5T848.5-325q-31.5 73-86 127.5t-127 86Q563-80 480.5-80T325-111.5ZM480-162q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 32.5-156t88-127Q256-817 330-848.5T488-880q80 0 151 27.5t124.5 76q53.5 48.5 85 115T880-518q0 115-70 176.5T640-280h-74q-9 0-12.5 5t-3.5 11q0 12 15 34.5t15 51.5q0 50-27.5 74T480-80Zm0-400Zm-177 23q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm120-160q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm200 0q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17Zm120 160q17-17 17-43t-17-43q-17-17-43-17t-43 17q-17 17-17 43t17 43q17 17 43 17t43-17ZM480-160q9 0 14.5-5t5.5-13q0-14-15-33t-15-57q0-42 29-67t71-25h70q66 0 113-38.5T800-518q0-121-92.5-201.5T488-800q-136 0-232 93t-96 227q0 133 93.5 226.5T480-160Z"/></symbol>
+    <symbol id="i-arrow-drop-down" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M459-381 314-526q-3-3-4.5-6.5T308-540q0-8 5.5-14t14.5-6h304q9 0 14.5 6t5.5 14q0 2-6 14L501-381q-5 5-10 7t-11 2q-6 0-11-2t-10-7Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 -960 960 960"><path fill="currentColor" stroke="none" d="M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"/></symbol>
+  </svg>
+
+  <button class="scrim" id="scrim" type="button" tabindex="-1" aria-label="关闭侧边栏" data-i18n-aria-label="closeSidebar"></button>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="内容导航" data-i18n-aria-label="sidebarLabel">
+      <div class="side-top">
+        <div class="brand-row">
+          <a class="brand" href="#/" aria-label="重原的桌面（G-MTL's Desksapce）· 首页" data-i18n-aria-label="brandHome">
+            <span class="brand-mark" aria-hidden="true">
+              <img src="assets/icon.png" alt="" width="38" height="38" decoding="async">
+            </span>
+            <span class="brand-text">
+              <span class="brand-title" data-i18n="brandTitle">重原的桌面</span>
+              <span class="brand-sub" lang="en" data-i18n="brandSub">G-MTL's Desksapce</span>
+            </span>
+          </a>
+          <button class="icon-btn only-mobile" id="drawerClose" type="button" aria-label="关闭侧边栏" data-i18n-aria-label="closeSidebar">
+            <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+
+        <div class="side-section-head">
+          <span class="section-label" data-i18n="files">文件</span>
+          <button class="text-btn" id="toggleAll" type="button">全部展开</button>
+        </div>
+      </div>
+
+      <div class="tree-scroll">
+        <nav class="tree" id="tree" aria-label="文章文件树" data-i18n-aria-label="articleTree"></nav>
+      </div>
+
+      <a class="side-footer settings-link" id="settingsLink" href="#/settings">
+        <svg class="ic sidebar-settings-icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+        <span class="settings-link-label" data-i18n="settings">设置</span>
+        <svg class="ic settings-link-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+      </a>
+    </aside>
+
+    <div class="main-shell" id="mainShell">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="menuBtn" type="button" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true">
+            <svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg>
+          </button>
+          <div class="topbar-title">
+            <span class="topbar-crumb" id="topCrumb"></span>
+            <span class="mobile-brand" data-i18n="brandTitle">重原的桌面</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1">
+        <article class="article empty" id="article"></article>
+      </main>
+    </div>
+  </div>
+
+  <noscript>
+    <p class="noscript-note">请启用 JavaScript 后阅读文章。</p>
+  </noscript>
+
+  <!-- 首页文章（与 到底谁还搞个人博客啊.md 同步；运行时由 app.js 读取） -->
+  <script type="text/markdown" id="md-about-blog">
+# 到底谁还搞个人博客啊
+
+##### \~\~标题党致歉\~\~
+
+##### 不过，既然都到这里了，那就先听我讲完吧（
+
+
+
+#### 为什么要搞这个博客？
+
+###### 一些奇奇怪怪的因素/情结交织在一起的产物。
+
+* 小学信息教育课有提到过“个人博客”，年少的我觉得“看起来真酷啊”，加上后面看到了Hevesh5的个人网站，心生爱慕，于是埋下了这个情结；
+* 作为视频创作者，我的很多文字不方便发在视频平台，即使B站和YT有“专栏/帖子”之类的纯文字展示方式，但发出去没人看还是会很失落。去微信公众平台或者知乎？……我并不是很想这么干；\~\~做个人博客网页其实更没人看，但是有这个预期之后反而没那么焦虑了\~\~
+* 受到推客多米诺早期发在微信公众号的教程集影响，想要传授一些多米诺玩法经验，顺便发些废话；
+* DeepSeek等人工智能模型能帮我解决搭建博客遇到的技术问题，加上捣鼓Github发现有静态网页托管服务，网页部署问题也解决了——这时候不开始写博客什么时候开始写（
+
+
+
+#### 我是谁？
+
+###### 重力原材料，可以简称“重原”。
+
+|  | 全称 | 简称 |
+
+| :----- | :-----: | :-----: |
+
+| 中文 | 重（zhòng）力原材料 | 重（chóng）原 |
+
+| 英文 | Gravity-MaTeriaL | G-MTL |
+
+（打字用哪个拼音其实无所谓）
+
+这是一位来自中国的多米诺玩家，生日是1月28号，坐标在福建。
+
+自幼开始玩多米诺，受到Hevesh5、Just-Fell-Asleep等前辈的影响，和Eric9的多米诺效应、---DTB---的激励，从2019年夏开始制作、上传多米诺视频。
+
+<iframe src="//player.bilibili.com/player.html?bvid=BV1Zh411D7WK\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\&page=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"> </iframe>
+
+擅长屏幕链接制作，代表作为《联觉•幻象》，参加过两届Domino Crew（中国多米诺玩家接力合集）。
+
+<iframe src="//player.bilibili.com/player.html?bvid=BV1MmTM6ZE6i\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\&page=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"> </iframe>
+
+喜欢听音乐、玩音乐游戏、写音游自制谱；为了捣鼓多米诺道具，玩上了3D打印；加入大学的桌游社，于是又染上了桌游。
+
+为了搞其他事物开了一堆马甲，结果一上桌面全部掉了（
+
+###### 你可以通过以下链接关注我：
+
+[重力原材料](https://space.bilibili.com/3707020270111435)
+[G-MTL](https://www.youtube.com/@G-MTL)
+[重力原材料](https://www.xiaohongshu.com/user/profile/63a475ff000000002702883b)
+[重力原材料](https://www.douyin.com/user/MS4wLjABAAAAWOQEUEgFO7SKDi2xI-uYWf81tg3N3um3aK3YvBPOCkzPnJ4pRndtRaZwD3m09uwG)
+[G-MTL](https://makerworld.com.cn/zh/@GMTL_PJECHO_CN)\[G-MTL](https://makerworld.com/en/@GMTL\_PJECHO)
+
+
+
+### 这个博客接下来怎么更新？
+
+##### 走一步看一步。
+
+我可能会塞点多米诺教程，从小技巧到立体建筑，再到一些经验，想到什么写什么；
+我可能会写点最近的想法，从生活到骨牌，想到什么写什么；
+我可能会找人一起翻译我写的教程，只要有人愿意帮我——或者帮忙检查AI是不是翻译错了什么；
+
+
+
+### 总之，欢迎来到重原的桌面。
+  </script>
+</body>
+</html>
