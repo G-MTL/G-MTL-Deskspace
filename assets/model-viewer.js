@@ -208,7 +208,8 @@
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 5000);
+        // 正交相机：保持尺寸比例，旋转只改变观察方向，不产生透视缩放。
+        this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
 
         const hemisphere = new THREE.HemisphereLight(0xffffff, 0x998b82, 0.95);
         this.scene.add(hemisphere);
@@ -256,9 +257,20 @@
       const width = Math.max(1, Math.round(this.stage.clientWidth));
       const height = Math.max(1, Math.round(this.stage.clientHeight));
       this.renderer.setSize(width, height, false);
-      this.camera.aspect = width / height;
-      this.camera.updateProjectionMatrix();
+      this.updateCameraFrustum(width, height);
       this.render();
+    }
+
+    updateCameraFrustum(width, height) {
+      if (!this.camera || !this.camera.isOrthographicCamera) return;
+      const aspect = width / height;
+      const fit = Math.max(this.radius * 1.08, 0.01);
+      const halfHeight = fit / Math.min(1, aspect);
+      this.camera.left = -halfHeight * aspect;
+      this.camera.right = halfHeight * aspect;
+      this.camera.top = halfHeight;
+      this.camera.bottom = -halfHeight;
+      this.camera.updateProjectionMatrix();
     }
 
     updateProgressGeometry() {
@@ -385,12 +397,18 @@
 
     setupModel(gltf, overrideLayers) {
       const model = gltf.scene;
-      // 源文件约定 Z 轴向上；转为 Three.js 的 Y-up 场景。
-      model.rotation.x = -Math.PI / 2;
       model.updateMatrixWorld(true);
-
       let box = new THREE.Box3().setFromObject(model);
       if (box.isEmpty()) throw new Error("模型没有可显示的几何体");
+
+      // 源文件通常约定 Z 轴向上；Y 向尺寸更大时视为已经是 Y-up 的模型。
+      const sourceSize = box.getSize(new THREE.Vector3());
+      if (sourceSize.y <= sourceSize.z) {
+        model.rotation.x = -Math.PI / 2;
+        model.updateMatrixWorld(true);
+        box = new THREE.Box3().setFromObject(model);
+      }
+
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
       model.updateMatrixWorld(true);
@@ -414,12 +432,41 @@
       });
       if (!meshes.length) throw new Error("模型没有可显示的网格");
 
-      const meshInfo = meshes.map((mesh) => {
-        const bounds = new THREE.Box3().setFromObject(mesh);
-        return { mesh, bounds };
-      });
-      const pieceHeights = meshInfo.map(
-        (info) => info.bounds.max.y - info.bounds.min.y
+      const collectMeshes = (node) => {
+        const list = [];
+        node.traverse((child) => {
+          if (child.isMesh) list.push(child);
+        });
+        return list;
+      };
+      // 找到每一块独立骨牌的根节点：单链包装层向下拆开，遇到多分支时每个分支视为一块。
+      // 单个模型（如按面拆分的 GLB）可以因此把多张面网格归为同一块骨牌。
+      const pieceRoots = [];
+      const walkPieces = (node) => {
+        const branches = node.children.filter((child) => collectMeshes(child).length > 0);
+        if (!branches.length) {
+          if (node.isMesh) pieceRoots.push(node);
+          return;
+        }
+        if (branches.length === 1) {
+          walkPieces(branches[0]);
+          return;
+        }
+        pieceRoots.push(...branches);
+      };
+      walkPieces(model);
+      if (!pieceRoots.length) pieceRoots.push(...meshes);
+
+      const pieces = pieceRoots
+        .map((root) => ({
+          meshes: collectMeshes(root),
+          bounds: new THREE.Box3().setFromObject(root),
+        }))
+        .filter((piece) => piece.meshes.length > 0 && !piece.bounds.isEmpty());
+      if (!pieces.length) throw new Error("模型没有可显示的骨牌");
+
+      const pieceHeights = pieces.map(
+        (piece) => piece.bounds.max.y - piece.bounds.min.y
       );
 
       let layerCount = overrideLayers;
@@ -435,7 +482,7 @@
         }
         const layerUnit = unit / scale;
         const candidate = layerUnit > 0 ? Math.round(size.y / layerUnit) : 0;
-        const maxLayers = Math.min(24, meshes.length);
+        const maxLayers = Math.min(24, pieces.length);
         const aligned =
           layerUnit > 0 &&
           Math.abs(size.y - candidate * layerUnit) <=
@@ -448,27 +495,27 @@
           layerCount = Math.round(size.y / maxPieceHeight);
         }
       }
-      layerCount = clamp(layerCount, 1, Math.min(24, meshes.length));
+      layerCount = clamp(layerCount, 1, Math.min(24, pieces.length));
       const layerHeight = size.y / layerCount;
 
       const layers = Array.from({ length: layerCount }, () => ({
         meshes: [],
       }));
 
-      meshInfo.forEach((info) => {
+      pieces.forEach((piece) => {
         // 跨多层的竖放骨牌归属于它开始的那一层（底面所在层）。
-        const bottomOffset = info.bounds.min.y - box.min.y;
+        const bottomOffset = piece.bounds.min.y - box.min.y;
         const layerIndex = clamp(
           Math.floor((bottomOffset + layerHeight * 0.02) / layerHeight),
           0,
           layerCount - 1
         );
-        layers[layerIndex].meshes.push(info.mesh);
+        layers[layerIndex].meshes.push(...piece.meshes);
       });
 
       this.layers = layers;
       this.layerCount = layers.length;
-      this.meshCount = meshes.length;
+      this.meshCount = pieces.length;
       this.modelRoot = model;
       this.scene.add(model);
 
@@ -476,15 +523,18 @@
       this.baseDistance = this.radius * 3.4;
       this.camera.near = Math.max(this.radius * 0.01, 0.005);
       this.camera.far = this.radius * 80;
+      this.camera.zoom = 1;
       this.camera.updateProjectionMatrix();
       this.controls.target.set(0, 0, 0);
       this.controls.minDistance = this.radius * 1.25;
       this.controls.maxDistance = this.radius * 5.6;
+      this.controls.minZoom = 0.7;
+      this.controls.maxZoom = 5;
 
       if (this.metaEl) {
         this.metaEl.textContent = [
           this.label("layersMeta", "{count} 层").replace("{count}", String(this.layerCount)),
-          this.label("piecesMeta", "{count} 块").replace("{count}", String(meshes.length)),
+          this.label("piecesMeta", "{count} 块").replace("{count}", String(pieces.length)),
         ].join(" · ");
       }
 
@@ -495,8 +545,8 @@
 
       this.buildLayerProgress();
       this.setVisibleLayers(this.layerCount);
-      this.setView(this.currentView || "iso");
       this.resize();
+      this.setView(this.currentView || "iso");
     }
 
     buildLayerProgress() {
@@ -556,6 +606,8 @@
       const direction = directions[name] || directions.iso;
       const chosen = directions[name] ? name : "iso";
       this.currentView = chosen;
+      this.camera.zoom = 1;
+      this.camera.updateProjectionMatrix();
       const target = new THREE.Vector3(...direction).normalize().multiplyScalar(this.baseDistance);
       this.camera.position.copy(target);
       this.camera.lookAt(0, 0, 0);
