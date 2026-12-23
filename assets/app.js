@@ -1,6 +1,7 @@
 /* ==========================================================================
    重原的桌面（G-MTL's Deskspace）· 个人博客
-   文章正文以 <script type="text/markdown"> 内嵌在 index.html，运行时读取并渲染。
+   HTTP/HTTPS 下直接读取 TREE 中 file 指向的 Markdown 源文件；
+   file:// 下浏览器拦截本地 fetch，回退到 index.html 内嵌的正文。
    ========================================================================== */
 (() => {
   "use strict";
@@ -32,8 +33,9 @@
       emptyFolder: "空文件夹",
       emptyTitle: "还没有文章",
       emptyText: "在文件树中选择文章，或添加第一篇 Markdown。",
+      loadingContent: "正在读取 {name} 的正文…",
       missingTitle: "内容缺失",
-      missingContent: "还没有在 index.html 中嵌入 {name} 的正文。",
+      missingContent: "没有读取到 {name} 的正文内容。",
       profileHome: "{provider} 主页",
       profileGroup: "账号主页",
       providerVideo: "{provider} 视频",
@@ -64,6 +66,21 @@
       language: "语言",
       languageZh: "简体中文",
       languageEn: "English",
+      modelFallback: "三维模型",
+      modelSelect: "选择模型",
+      modelViewLabel: "模型视角",
+      modelViewIso: "三维视角",
+      modelViewFront: "正视图",
+      modelViewSide: "侧视图",
+      modelViewTop: "俯视图",
+      modelCanvasLabel: "三维模型，可拖动旋转、滚轮缩放",
+      modelLoading: "加载中…",
+      modelError: "加载失败",
+      modelRetry: "重试",
+      modelLayerLabel: "分层预览",
+      modelLayerValue: "{count} / {total}",
+      modelLayersMeta: "{count} 层",
+      modelPiecesMeta: "{count} 块",
     },
     en: {
       siteName: "G-MTL's Deskspace",
@@ -87,8 +104,9 @@
       emptyFolder: "Empty folder",
       emptyTitle: "No articles yet",
       emptyText: "Choose an article from the file tree, or add your first Markdown file.",
+      loadingContent: "Loading {name}…",
       missingTitle: "Missing content",
-      missingContent: "The content for {name} has not been embedded in index.html yet.",
+      missingContent: "The content for {name} could not be read.",
       profileHome: "{provider} profile",
       profileGroup: "Profile links",
       providerVideo: "{provider} video",
@@ -119,6 +137,21 @@
       language: "Language",
       languageZh: "简体中文",
       languageEn: "English",
+      modelFallback: "3D model",
+      modelSelect: "Choose model",
+      modelViewLabel: "Model view",
+      modelViewIso: "3D view",
+      modelViewFront: "Front view",
+      modelViewSide: "Side view",
+      modelViewTop: "Top view",
+      modelCanvasLabel: "Interactive 3D model. Drag to rotate and scroll to zoom.",
+      modelLoading: "Loading…",
+      modelError: "Failed to load",
+      modelRetry: "Retry",
+      modelLayerLabel: "Layer preview",
+      modelLayerValue: "{count} / {total}",
+      modelLayersMeta: "{count} layers",
+      modelPiecesMeta: "{count} pieces",
     },
   };
 
@@ -134,9 +167,9 @@
     return template === undefined ? key : interpolate(template, values);
   }
 
-  /* 侧边栏文件树。post 的 file 是源文件名，侧边栏显示时去掉 .md 后缀；
-     正文从 index.html 里 id 为 md-<slug> 的内嵌 Markdown 读取。
-     显示名称默认取文件名去掉 .md，也可以在节点上用 title 覆盖。 */
+  /* 侧边栏文件树。post 的 file 是源文件路径，侧边栏显示时去掉 .md 后缀；
+     HTTP/HTTPS 下直接 fetch 这个源文件；文件树显示名称默认取文件名去掉 .md，
+     也可以在节点上用 title 覆盖。 */
   const TREE = [
     {
       type: "folder",
@@ -147,6 +180,19 @@
           type: "post",
           slug: "about-blog",
           file: "到底谁还搞个人博客啊.md",
+        },
+        {
+          type: "folder",
+          id: "domino-tutorials",
+          name: "多米诺教程",
+          children: [
+            {
+              type: "post",
+              slug: "domino-basic-wall-part-1",
+              title: "如何搭建交替多米诺墙（Part.1）",
+              file: "多米诺教程/如何搭建基础多米诺墙（Part.1）.md",
+            },
+          ],
         },
         {
           type: "folder",
@@ -185,7 +231,7 @@
 
   const VISIBLE_TREE = HIDE_EMPTY_FOLDERS ? pruneEmptyFolders(TREE) : TREE;
 
-  const DEFAULT_EXPANDED = ["root", "theme"];
+  const DEFAULT_EXPANDED = ["root", "domino-tutorials", "theme"];
   const STORAGE_KEYS = {
     folders: "zydesk-framework-folders",
     collapsed: "zydesk-framework-sidebar-collapsed",
@@ -250,16 +296,46 @@
     return `#/${encodeURIComponent(slug)}`;
   }
 
-  function readEmbeddedMarkdown(slug) {
-    const node = document.getElementById(`md-${slug}`);
-    if (!node) return null;
-    return node.textContent
+  function normalizeMarkdown(markdown) {
+    return String(markdown)
       .replace(/\r\n?/g, "\n")
       .replace(/^\n+/, "")
       .replace(/\s+$/, "")
       // Some Markdown exports escape strikethrough markers. Restore them so
       // \~\~text\~\~ displays as a proper strikethrough in the article.
       .replace(/\\~\\~/g, "~~");
+  }
+
+  function readEmbeddedMarkdown(slug) {
+    const node = document.getElementById(`md-${slug}`);
+    return node ? normalizeMarkdown(node.textContent) : null;
+  }
+
+  function sourceMarkdownPath(post) {
+    return String(post.file)
+      .split(/[\\/]+/)
+      .filter(Boolean)
+      .map(encodeURIComponent)
+      .join("/");
+  }
+
+  async function readSourceMarkdown(post) {
+    const response = await fetch(sourceMarkdownPath(post), { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return normalizeMarkdown(await response.text());
+  }
+
+  /* HTTP/HTTPS 下优先读取 .md 原文，方便 GitHub Pages 等静态托管直接用
+     编辑后的源文件更新；file:// 下 fetch 被浏览器拦截，使用内嵌副本兜底。 */
+  async function loadPostMarkdown(post) {
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      try {
+        return await readSourceMarkdown(post);
+      } catch (error) {
+        console.warn(`读取源文件失败，改用 index.html 内嵌正文：${post.file}`, error);
+      }
+    }
+    return readEmbeddedMarkdown(post.slug);
   }
 
   /* ------------------------------------------------------------------------
@@ -929,6 +1005,166 @@
   }
 
   /* ------------------------------------------------------------------------
+     3D model cards
+     A standalone Markdown link to a .glb file becomes an interactive model card:
+       [模型名称](models/example.glb)
+     Add `{layers=3}` after the link to override automatic layer detection.
+     Consecutive model links share one card and appear in its model menu.
+     ------------------------------------------------------------------------ */
+  function modelTitleFromSrc(src) {
+    const raw = String(src || "").split(/[?#]/)[0].split(/[\\/]/).pop() || "";
+    let name = raw.replace(/\.glb$/i, "");
+    try {
+      name = decodeURIComponent(name);
+    } catch (error) {
+      // Keep the raw filename when it is not valid percent-encoded text.
+    }
+    return name || t("modelFallback");
+  }
+
+  function parseModelLine(line) {
+    const text = normalizeLinkLine(line).trim();
+    if (!text) return null;
+
+    const linkPattern =
+      /\[([^\]]+)\]\(([^)\s]+\.glb(?:[?#][^)\s]*)?)\)(?:\s*\{([^}]*)\})?/gi;
+    const models = [];
+    let cursor = 0;
+    let match = null;
+
+    while ((match = linkPattern.exec(text))) {
+      if (text.slice(cursor, match.index).trim()) return null;
+      const src = match[2].trim();
+      if (!src || /^javascript:/i.test(src)) return null;
+
+      let layers = 0;
+      if (match[3]) {
+        const layerMatch = match[3].match(/(?:^|\s)layers\s*=\s*(\d{1,2})(?:\s|$)/i);
+        if (layerMatch) layers = Math.max(1, Math.min(24, Number(layerMatch[1]) || 0));
+      }
+
+      models.push({
+        src,
+        title: match[1].trim() || modelTitleFromSrc(src),
+        layers,
+      });
+      cursor = linkPattern.lastIndex;
+    }
+
+    if (!models.length || text.slice(cursor).trim()) return null;
+    return models;
+  }
+
+  function collectModelGroup(lines, start) {
+    const models = [];
+    let index = start;
+    while (index < lines.length) {
+      const block = parseModelLine(lines[index]);
+      if (block) {
+        models.push(...block);
+        index += 1;
+        continue;
+      }
+      if (!lines[index].trim()) {
+        let lookahead = index + 1;
+        while (lookahead < lines.length && !lines[lookahead].trim()) lookahead += 1;
+        if (lookahead < lines.length && parseModelLine(lines[lookahead])) {
+          index = lookahead;
+          continue;
+        }
+      }
+      break;
+    }
+    return { models, next: index };
+  }
+
+  function modelViewerHtml(models) {
+    const multiple = models.length > 1;
+    const first = models[0];
+    const identityTag = multiple ? "button" : "div";
+    const identityAttrs = multiple
+      ? ` type="button" class="model-identity model-picker" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(
+          `${t("modelSelect")}：${first.title}`
+        )}"`
+      : ` class="model-identity"`;
+
+    const options = models
+      .map(
+        (model, index) => `<button class="model-option" type="button" role="menuitemradio" aria-checked="${
+          index === 0 ? "true" : "false"
+        }" data-model-src="${escapeHtml(model.src)}" data-model-title="${escapeHtml(
+          model.title
+        )}" data-model-layers="${model.layers}">
+          <span class="model-option-text">
+            <span class="model-option-title">${escapeHtml(model.title)}</span>
+          </span>
+          <span class="model-option-check" aria-hidden="true">${icon("check")}</span>
+        </button>`
+      )
+      .join("");
+
+    const viewButton = (view, iconName, labelKey) =>
+      `<button class="model-view-btn" type="button" data-model-view="${view}" aria-pressed="${
+        view === "iso" ? "true" : "false"
+      }" aria-label="${escapeHtml(t(labelKey))}" title="${escapeHtml(
+        t(labelKey)
+      )}" disabled>${icon(iconName)}</button>`;
+
+    return `<figure class="model-viewer" data-model-viewer>
+      <div class="model-stage" data-model-stage>
+        <canvas class="model-canvas" data-model-canvas role="img" aria-label="${escapeHtml(
+          t("modelCanvasLabel")
+        )}"></canvas>
+        <div class="model-status" data-model-status role="status" aria-live="polite">
+          <span class="model-spinner" aria-hidden="true"></span>
+          <span data-model-status-text>${escapeHtml(t("modelLoading"))}</span>
+          <button class="model-retry" type="button" data-model-retry hidden>${escapeHtml(
+            t("modelRetry")
+          )}</button>
+        </div>
+      </div>
+
+      <aside class="model-side" aria-label="${escapeHtml(t("modelLayerLabel"))}">
+        <div class="model-side-head">
+          <span class="model-side-title" aria-hidden="true">${icon("layers")}</span>
+          <output class="model-layer-output" data-model-output></output>
+        </div>
+        <div class="model-progress-wrap" data-model-progress>
+          <div class="model-progress-track" data-model-track aria-hidden="true"></div>
+          <input class="model-range" data-model-range type="range" min="0" max="1" value="1" step="1" aria-label="${escapeHtml(
+            t("modelLayerLabel")
+          )}" disabled>
+        </div>
+      </aside>
+
+      <div class="model-info-cell">
+        <${identityTag}${identityAttrs}>
+          <span class="model-icon" aria-hidden="true">${icon("model")}</span>
+          <span class="model-heading">
+            <span class="model-title" data-model-title>${escapeHtml(first.title)}</span>
+            <span class="model-meta" data-model-meta></span>
+          </span>
+          ${
+            multiple
+              ? `<span class="model-picker-arrow" aria-hidden="true">${icon("arrow-drop-down")}</span>`
+              : ""
+          }
+        </${identityTag}>
+        <div class="model-menu" role="menu" aria-label="${escapeHtml(
+          t("modelSelect")
+        )}" hidden>${options}</div>
+      </div>
+
+      <div class="model-view-cell" role="group" aria-label="${escapeHtml(t("modelViewLabel"))}">
+        ${viewButton("iso", "view-iso", "modelViewIso")}
+        ${viewButton("front", "view-front", "modelViewFront")}
+        ${viewButton("side", "view-side", "modelViewSide")}
+        ${viewButton("top", "view-top", "modelViewTop")}
+      </div>
+    </figure>`;
+  }
+
+  /* ------------------------------------------------------------------------
      Markdown renderer
      Supports: headings, paragraphs, bold/italic/strike/highlight, inline code,
      fenced code, blockquotes, ordered/unordered/task lists with nesting,
@@ -944,7 +1180,7 @@
       return postHash(slug);
     }
     if (/^(https?:|mailto:|tel:)/i.test(url)) return url;
-    if (/^(#|\/|\.{1,2}\/|assets\/)/i.test(url)) return url;
+    if (/^(#|\/|\.{1,2}\/|assets\/|models\/)/i.test(url)) return url;
     return "";
   }
 
@@ -1169,6 +1405,7 @@
       if (/^\s*>/.test(line)) return true;
       if (LIST_RE.test(line)) return true;
       if (isTableStart(lines, lineIndex)) return true;
+      if (parseModelLine(line)) return true;
       if (parseVideoLine(line)) return true;
       if (parseProfileLine(line)) return true;
       if (parseMakerWorldLine(line)) return true;
@@ -1205,6 +1442,15 @@
             codeLines.join("\n")
           )}</code></pre></div>`
         );
+        continue;
+      }
+
+      const modelBlock = parseModelLine(line);
+      if (modelBlock) {
+        flushParagraph();
+        const group = collectModelGroup(lines, index);
+        out.push(modelViewerHtml(group.models));
+        index = group.next;
         continue;
       }
 
@@ -1365,6 +1611,7 @@
 
   let expanded = loadExpandedState();
   let activeSlug = null;
+  let postLoadToken = 0;
   // 桌面端再次点击“设置”时，用来返回进入设置前的普通页面。
   let lastNonSettingsView = null;
   let currentRouteHash = null;
@@ -1698,7 +1945,29 @@
     </div>`;
   }
 
+  function modelViewerLabels() {
+    return {
+      loading: t("modelLoading"),
+      error: t("modelError"),
+      modelFallback: t("modelFallback"),
+      layerValue: t("modelLayerValue"),
+      layersMeta: t("modelLayersMeta"),
+      piecesMeta: t("modelPiecesMeta"),
+    };
+  }
+
+  function hydrateModelViewers(root) {
+    if (window.ZydeskModelViewer) {
+      window.ZydeskModelViewer.hydrate(root, modelViewerLabels());
+    }
+  }
+
+  function disposeModelViewers() {
+    if (window.ZydeskModelViewer) window.ZydeskModelViewer.disposeAll();
+  }
+
   function showSettingsPage(section, options = {}) {
+    disposeModelViewers();
     if (section !== "theme" && section !== "language") {
       showSettings(options);
       return;
@@ -1720,6 +1989,7 @@
   }
 
   function showSettings(options = {}) {
+    disposeModelViewers();
     activeSlug = null;
     renderTree();
     dom.settingsLink.setAttribute("aria-current", "page");
@@ -1734,6 +2004,7 @@
   }
 
   function showEmpty() {
+    disposeModelViewers();
     activeSlug = null;
     dom.settingsLink.removeAttribute("aria-current");
     renderTree();
@@ -1749,6 +2020,7 @@
   }
 
   function showMissingContent(post) {
+    disposeModelViewers();
     dom.article.className = "article empty";
     dom.article.innerHTML = `<div class="empty-state">
       <div class="empty-inner">
@@ -1760,13 +2032,15 @@
     </div>`;
   }
 
-  function showPost(slug) {
+  async function showPost(slug) {
     const post = postsBySlug.get(slug);
     if (!post) {
       showEmpty();
       return;
     }
 
+    const loadToken = ++postLoadToken;
+    disposeModelViewers();
     activeSlug = slug;
     dom.settingsLink.removeAttribute("aria-current");
 
@@ -1789,7 +2063,15 @@
         .join("");
     document.title = `${postTitle(post)} · ${t("siteFullName")}`;
 
-    const markdown = readEmbeddedMarkdown(slug);
+    dom.article.className = "article empty";
+    dom.article.innerHTML = `<div class="empty-state">
+      <div class="empty-inner">
+        <p class="empty-text">${escapeHtml(t("loadingContent", { name: postTitle(post) }))}</p>
+      </div>
+    </div>`;
+
+    const markdown = await loadPostMarkdown(post);
+    if (loadToken !== postLoadToken || activeSlug !== slug) return;
     if (markdown === null) {
       showMissingContent(post);
       return;
@@ -1798,6 +2080,7 @@
     dom.article.className = "article";
     dom.article.innerHTML = `<div class="md">${renderMarkdown(markdown)}</div>`;
     hydrateVideoCards(dom.article);
+    hydrateModelViewers(dom.article);
     animateArticle();
   }
 
