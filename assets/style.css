@@ -1,5 +1,5 @@
 /* ==========================================================================
-   重原的桌面（G-MTL's Desksapce）· 个人博客
+   重原的桌面（G-MTL's Deskspace）· 个人博客
    HarmonyOS Sans + Material Design 3
    字体定义由 assets/fonts.css（HTTP）或 assets/fonts-inline.css（file://）提供。
    ========================================================================== */
@@ -1791,22 +1791,8 @@ main {
 .settings-inner {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   width: 100%;
-}
-
-.settings-header {
-  margin-bottom: 4px;
-}
-
-.settings-eyebrow {
-  margin: 0 0 8px;
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .settings-title {
@@ -1817,14 +1803,6 @@ main {
   line-height: 1.25;
   letter-spacing: -0.02em;
   text-wrap: balance;
-}
-
-.settings-lead {
-  max-width: 40rem;
-  margin: 12px 0 0;
-  color: var(--on-surface-variant);
-  font-size: 14px;
-  line-height: 1.8;
 }
 
 .settings-section {
@@ -1845,7 +1823,7 @@ main {
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   column-gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .settings-section-icon {
@@ -1868,19 +1846,12 @@ main {
 }
 
 .settings-section-copy h2 {
-  margin: 0 0 2px;
+  margin: 0;
   color: var(--on-surface);
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
   letter-spacing: 0.005em;
-}
-
-.settings-section-copy p {
-  margin: 0;
-  color: var(--on-surface-variant);
-  font-size: 13px;
-  line-height: 20px;
 }
 
 /* MD3 exposed dropdown */
@@ -1932,7 +1903,8 @@ main {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.md-select-leading {
+.md-select-leading,
+.settings-nav-leading {
   display: grid;
   place-items: center;
   flex: none;
@@ -1943,7 +1915,9 @@ main {
 }
 
 .md-select-leading .ic,
-.md-select-arrow .ic {
+.md-select-arrow .ic,
+.settings-nav-leading .ic,
+.settings-nav-arrow .ic {
   width: 24px;
   height: 24px;
 }
@@ -2014,8 +1988,8 @@ main {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 8px 10px 8px 14px;
+  min-height: 48px;
+  padding: 8px 12px 8px 16px;
   border-radius: 11px;
   background: transparent;
   color: var(--on-surface);
@@ -2051,16 +2025,10 @@ main {
   );
 }
 
-.md-select-option-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
 .md-select-option-title {
   display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: inherit;
   font-size: 14px;
@@ -2068,19 +2036,6 @@ main {
   line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.md-select-option-meta {
-  display: block;
-  color: var(--on-surface-variant);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16px;
-}
-
-.md-select-option[aria-selected="true"] .md-select-option-meta {
-  color: inherit;
-  opacity: 0.76;
 }
 
 .md-select-option-check {
@@ -2105,12 +2060,170 @@ main {
   height: 22px;
 }
 
-.settings-footnote {
-  margin: 2px 4px 0;
+/* Mobile settings navigation rows */
+.settings-nav-button {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container-lowest);
+  color: var(--on-surface);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.settings-nav-button:hover {
+  border-color: var(--on-surface);
+  background: color-mix(in srgb, var(--on-surface) 4%, var(--surface-container-lowest));
+}
+
+.settings-nav-button:active {
+  background: color-mix(in srgb, var(--on-surface) 8%, var(--surface-container-lowest));
+}
+
+.settings-nav-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.settings-nav-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-nav-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
   color: var(--on-surface-variant);
-  font-size: 11.5px;
-  line-height: 1.7;
-  opacity: 0.72;
+}
+
+/* ---------- Settings detail page (mobile second level) ---------- */
+.settings-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+
+.settings-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+
+.settings-back {
+  color: var(--on-surface);
+}
+
+.settings-back .ic {
+  width: 24px;
+  height: 24px;
+}
+
+.settings-detail-title {
+  margin: 0;
+  color: var(--on-surface);
+  font-size: clamp(1.9rem, 4vw, 2.45rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.settings-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 72%, transparent);
+  border-radius: 24px;
+  background: var(--surface-container-lowest);
+  box-shadow: var(--elev-1);
+}
+
+.settings-choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.settings-choice-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px 8px 16px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.settings-choice:hover .settings-choice-card {
+  background: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
+.settings-choice-input:checked + .settings-choice-card {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.settings-choice-input:focus-visible + .settings-choice-card {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.settings-choice-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-choice-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--primary);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease);
+}
+
+.settings-choice-input:checked + .settings-choice-card .settings-choice-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.settings-choice-check .ic {
+  width: 22px;
+  height: 22px;
 }
 
 /* ---------- Desktop sidebar collapse ---------- */
@@ -2183,6 +2296,14 @@ main {
 
   .article {
     max-width: 100%;
+  }
+
+  .settings-section .md-select {
+    display: none;
+  }
+
+  .settings-nav-button {
+    display: flex;
   }
 }
 
@@ -2352,16 +2473,12 @@ main {
   }
 
   .settings-inner {
-    gap: 12px;
+    gap: 14px;
   }
 
-  .settings-title {
+  .settings-title,
+  .settings-detail-title {
     font-size: 1.85rem;
-  }
-
-  .settings-lead {
-    margin-top: 9px;
-    font-size: 13.5px;
   }
 
   .settings-section {
@@ -2371,7 +2488,7 @@ main {
 
   .settings-section-head {
     column-gap: 12px;
-    margin-bottom: 15px;
+    margin-bottom: 14px;
   }
 
   .settings-section-icon {
@@ -2380,17 +2497,24 @@ main {
     border-radius: 12px;
   }
 
-  .md-select-trigger {
+  .settings-nav-button {
     gap: 10px;
     padding: 8px 10px 8px 14px;
   }
 
-  .md-select-menu {
-    border-radius: 14px;
+  .settings-detail {
+    gap: 14px;
   }
 
-  .settings-footnote {
-    margin-top: 0;
+  .settings-choice-list {
+    padding: 6px;
+    border-radius: 20px;
+  }
+
+  .settings-choice-card {
+    min-height: 52px;
+    gap: 10px;
+    padding: 8px 10px 8px 14px;
   }
 }
 

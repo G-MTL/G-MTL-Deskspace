@@ -1,5 +1,5 @@
 /* ==========================================================================
-   重原的桌面（G-MTL's Desksapce）· 个人博客
+   重原的桌面（G-MTL's Deskspace）· 个人博客
    文章正文以 <script type="text/markdown"> 内嵌在 index.html，运行时读取并渲染。
    ========================================================================== */
 (() => {
@@ -12,10 +12,10 @@
   const UI_TEXT = {
     "zh-CN": {
       siteName: "重原的桌面",
-      siteFullName: "重原的桌面（G-MTL's Desksapce）",
+      siteFullName: "重原的桌面（G-MTL's Deskspace）",
       brandTitle: "重原的桌面",
-      brandSub: "G-MTL's Desksapce",
-      brandHome: "重原的桌面（G-MTL's Desksapce）· 首页",
+      brandSub: "G-MTL's Deskspace",
+      brandHome: "重原的桌面（G-MTL's Deskspace）· 首页",
       skipToContent: "跳到正文",
       sidebarLabel: "内容导航",
       closeSidebar: "关闭侧边栏",
@@ -55,31 +55,22 @@
       copyCode: "复制代码",
       taskDone: "已完成",
       taskTodo: "未完成",
-      settingsEyebrow: "偏好设置",
       settingsTitle: "设置",
-      settingsLead: "选择界面语言与外观。更改会自动保存在这个浏览器中。",
+      settingsBack: "返回设置",
       appearance: "外观",
-      appearanceDesc: "选择亮色或暗色模式，也可以跟随系统。",
       themeLight: "浅色",
-      themeLightMeta: "明亮清爽",
       themeDark: "深色",
-      themeDarkMeta: "夜间阅读更舒适",
       themeSystem: "跟随系统",
-      themeSystemMeta: "自动同步设备外观",
       language: "语言",
-      languageDesc: "切换页面上的界面文字，文章正文保持不变。",
       languageZh: "简体中文",
-      languageZhMeta: "Chinese (Simplified)",
       languageEn: "English",
-      languageEnMeta: "English",
-      settingsFootnote: "更改立即生效，并会自动保存在当前浏览器。",
     },
     en: {
-      siteName: "G-MTL's Desksapce",
-      siteFullName: "G-MTL's Desksapce",
-      brandTitle: "G-MTL's Desksapce",
+      siteName: "G-MTL's Deskspace",
+      siteFullName: "G-MTL's Deskspace",
+      brandTitle: "G-MTL's Deskspace",
       brandSub: "Gravity-MaTeriaL",
-      brandHome: "G-MTL's Desksapce · Home",
+      brandHome: "G-MTL's Deskspace · Home",
       skipToContent: "Skip to content",
       sidebarLabel: "Content navigation",
       closeSidebar: "Close sidebar",
@@ -119,24 +110,15 @@
       copyCode: "Copy code",
       taskDone: "Done",
       taskTodo: "Not done",
-      settingsEyebrow: "Preferences",
       settingsTitle: "Settings",
-      settingsLead: "Choose the interface language and appearance. Changes are saved automatically in this browser.",
+      settingsBack: "Back to settings",
       appearance: "Appearance",
-      appearanceDesc: "Choose light or dark mode, or match your system.",
       themeLight: "Light",
-      themeLightMeta: "Bright and clear",
       themeDark: "Dark",
-      themeDarkMeta: "Easier on the eyes at night",
       themeSystem: "System",
-      themeSystemMeta: "Matches your device",
       language: "Language",
-      languageDesc: "Change the interface text. Article content stays as written.",
       languageZh: "简体中文",
-      languageZhMeta: "Chinese (Simplified)",
       languageEn: "English",
-      languageEnMeta: "English",
-      settingsFootnote: "Changes apply immediately and are saved in this browser.",
     },
   };
 
@@ -262,6 +244,10 @@
   function postTitle(post) {
     if (post.title) return post.title;
     return postFileName(post).replace(/\.md$/i, "");
+  }
+
+  function postHash(slug) {
+    return `#/${encodeURIComponent(slug)}`;
   }
 
   function readEmbeddedMarkdown(slug) {
@@ -955,7 +941,7 @@
     const url = String(raw).trim();
     if (/^post:/i.test(url)) {
       const slug = url.slice(5).replace(/^\/+/, "");
-      return `#/post/${encodeURIComponent(slug)}`;
+      return postHash(slug);
     }
     if (/^(https?:|mailto:|tel:)/i.test(url)) return url;
     if (/^(#|\/|\.{1,2}\/|assets\/)/i.test(url)) return url;
@@ -1381,6 +1367,8 @@
   let activeSlug = null;
   // 桌面端再次点击“设置”时，用来返回进入设置前的普通页面。
   let lastNonSettingsView = null;
+  let currentRouteHash = null;
+  let settingsDetailFromRoot = false;
   let language = loadLanguage();
   let themePreference = loadThemePreference();
 
@@ -1443,9 +1431,9 @@
 
     const active = node.slug === activeSlug;
     const label = postTitle(node);
-    return `<a class="tree-row post-row${active ? " active" : ""}" href="#/post/${
+    return `<a class="tree-row post-row${active ? " active" : ""}" href="${postHash(
       node.slug
-    }" data-post="${node.slug}" title="${escapeHtml(label)}"${
+    )}" data-post="${node.slug}" title="${escapeHtml(label)}"${
       active ? ' aria-current="page"' : ""
     }>
       <span class="tree-spacer" aria-hidden="true"></span>
@@ -1549,8 +1537,13 @@
   /* ------------------------------------------------------------------------
      Article view & routing
      ------------------------------------------------------------------------ */
-  function isSettingsRoute() {
+  function isSettingsRootRoute() {
     return /^#\/settings\/?$/i.test(location.hash);
+  }
+
+  function getSettingsSubpage() {
+    const match = location.hash.match(/^#\/settings\/(theme|language)\/?$/i);
+    return match ? match[1].toLowerCase() : null;
   }
 
   function animateArticle() {
@@ -1558,6 +1551,21 @@
     dom.article.classList.remove("enter");
     void dom.article.offsetWidth;
     dom.article.classList.add("enter");
+  }
+
+  function themeSettingOptions() {
+    return [
+      { value: "light", iconName: "sun", title: t("themeLight") },
+      { value: "dark", iconName: "moon", title: t("themeDark") },
+      { value: "system", iconName: "system", title: t("themeSystem") },
+    ];
+  }
+
+  function languageSettingOptions() {
+    return [
+      { value: "zh-CN", iconName: "globe", title: t("languageZh") },
+      { value: "en", iconName: "globe", title: t("languageEn") },
+    ];
   }
 
   function selectMenuHtml({ name, labelId, options, selectedValue }) {
@@ -1571,10 +1579,7 @@
         return `<button class="md-select-option" type="button" role="option" tabindex="-1" data-value="${escapeHtml(
           option.value
         )}" aria-selected="${isSelected}">
-          <span class="md-select-option-copy">
-            <span class="md-select-option-title">${escapeHtml(option.title)}</span>
-            <span class="md-select-option-meta">${escapeHtml(option.meta)}</span>
-          </span>
+          <span class="md-select-option-title">${escapeHtml(option.title)}</span>
           <span class="md-select-option-check" aria-hidden="true">${icon("check")}</span>
         </button>`;
       })
@@ -1592,22 +1597,25 @@
     </div>`;
   }
 
+  function settingsNavButtonHtml({ page, labelId, valueId, iconName, value }) {
+    return `<button class="settings-nav-button" type="button" data-settings-page="${page}" aria-labelledby="${labelId} ${valueId}">
+      <span class="settings-nav-leading" aria-hidden="true">${icon(iconName)}</span>
+      <span class="settings-nav-value" id="${valueId}">${escapeHtml(value)}</span>
+      <span class="settings-nav-arrow" aria-hidden="true">${icon("chevron-right")}</span>
+    </button>`;
+  }
+
   function settingsHtml() {
-    const themeOptions = [
-      { value: "light", iconName: "sun", title: t("themeLight"), meta: t("themeLightMeta") },
-      { value: "dark", iconName: "moon", title: t("themeDark"), meta: t("themeDarkMeta") },
-      { value: "system", iconName: "system", title: t("themeSystem"), meta: t("themeSystemMeta") },
-    ];
-    const languageOptions = [
-      { value: "zh-CN", iconName: "globe", title: t("languageZh"), meta: t("languageZhMeta") },
-      { value: "en", iconName: "globe", title: t("languageEn"), meta: t("languageEnMeta") },
-    ];
+    const themeOptions = themeSettingOptions();
+    const languageOptions = languageSettingOptions();
+    const selectedTheme =
+      themeOptions.find((option) => option.value === themePreference) || themeOptions[0];
+    const selectedLanguage =
+      languageOptions.find((option) => option.value === language) || languageOptions[0];
 
     return `<div class="settings-inner">
       <header class="settings-header">
-        <p class="settings-eyebrow">${escapeHtml(t("settingsEyebrow"))}</p>
         <h1 class="settings-title">${escapeHtml(t("settingsTitle"))}</h1>
-        <p class="settings-lead">${escapeHtml(t("settingsLead"))}</p>
       </header>
 
       <section class="settings-section" aria-labelledby="settings-appearance-title">
@@ -1615,7 +1623,6 @@
           <span class="settings-section-icon" aria-hidden="true">${icon("palette")}</span>
           <div class="settings-section-copy">
             <h2 id="settings-appearance-title">${escapeHtml(t("appearance"))}</h2>
-            <p>${escapeHtml(t("appearanceDesc"))}</p>
           </div>
         </div>
         ${selectMenuHtml({
@@ -1624,6 +1631,13 @@
           options: themeOptions,
           selectedValue: themePreference,
         })}
+        ${settingsNavButtonHtml({
+          page: "theme",
+          labelId: "settings-appearance-title",
+          valueId: "settings-theme-current",
+          iconName: selectedTheme.iconName,
+          value: selectedTheme.title,
+        })}
       </section>
 
       <section class="settings-section" aria-labelledby="settings-language-title">
@@ -1631,7 +1645,6 @@
           <span class="settings-section-icon" aria-hidden="true">${icon("globe")}</span>
           <div class="settings-section-copy">
             <h2 id="settings-language-title">${escapeHtml(t("language"))}</h2>
-            <p>${escapeHtml(t("languageDesc"))}</p>
           </div>
         </div>
         ${selectMenuHtml({
@@ -1640,10 +1653,70 @@
           options: languageOptions,
           selectedValue: language,
         })}
+        ${settingsNavButtonHtml({
+          page: "language",
+          labelId: "settings-language-title",
+          valueId: "settings-language-current",
+          iconName: selectedLanguage.iconName,
+          value: selectedLanguage.title,
+        })}
       </section>
-
-      <p class="settings-footnote">${escapeHtml(t("settingsFootnote"))}</p>
     </div>`;
+  }
+
+  function settingsDetailHtml(section) {
+    const isTheme = section === "theme";
+    const title = t(isTheme ? "appearance" : "language");
+    const selectedValue = isTheme ? themePreference : language;
+    const options = isTheme ? themeSettingOptions() : languageSettingOptions();
+    const optionsHtml = options
+      .map(
+        (option) => `<label class="settings-choice">
+        <input class="settings-choice-input" type="radio" name="${escapeHtml(
+          section
+        )}" value="${escapeHtml(option.value)}"${
+          option.value === selectedValue ? " checked" : ""
+        }>
+        <span class="settings-choice-card">
+          <span class="settings-choice-label">${escapeHtml(option.title)}</span>
+          <span class="settings-choice-check" aria-hidden="true">${icon("check")}</span>
+        </span>
+      </label>`
+      )
+      .join("");
+
+    return `<div class="settings-detail">
+      <div class="settings-detail-head">
+        <button class="icon-btn settings-back" id="settingsBack" type="button" aria-label="${escapeHtml(
+          t("settingsBack")
+        )}" title="${escapeHtml(t("settingsBack"))}">${icon("arrow-back")}</button>
+        <h1 class="settings-detail-title" id="settings-detail-title">${escapeHtml(title)}</h1>
+      </div>
+      <div class="settings-choice-list" role="radiogroup" aria-labelledby="settings-detail-title">
+        ${optionsHtml}
+      </div>
+    </div>`;
+  }
+
+  function showSettingsPage(section, options = {}) {
+    if (section !== "theme" && section !== "language") {
+      showSettings(options);
+      return;
+    }
+
+    activeSlug = null;
+    renderTree();
+    dom.settingsLink.setAttribute("aria-current", "page");
+    const sectionTitle = t(section === "theme" ? "appearance" : "language");
+    dom.topCrumb.innerHTML =
+      `<span class="crumb-root">${escapeHtml(t("siteName"))}</span>` +
+      `<span class="crumb-sep">/</span>${escapeHtml(t("settingsTitle"))}` +
+      `<span class="crumb-sep">/</span>${escapeHtml(sectionTitle)}`;
+    document.title = `${sectionTitle} · ${t("settingsTitle")} · ${t("siteFullName")}`;
+
+    dom.article.className = "article settings-detail-view";
+    dom.article.innerHTML = settingsDetailHtml(section);
+    if (options.animate !== false) animateArticle();
   }
 
   function showSettings(options = {}) {
@@ -1737,23 +1810,47 @@
   }
 
   function routeFromHash() {
+    const previousRouteHash = currentRouteHash;
     if (document.body.classList.contains("mobile-drawer-open")) {
       closeMobileDrawer({ restoreFocus: false });
     }
 
-    if (isSettingsRoute()) {
+    if (isSettingsRootRoute()) {
       showSettings();
       window.scrollTo(0, 0);
+      settingsDetailFromRoot = false;
+      currentRouteHash = location.hash;
       return;
     }
 
-    const match = location.hash.match(/^#\/post\/([a-z0-9-]+)\/?$/i);
+    const settingsPage = getSettingsSubpage();
+    if (settingsPage) {
+      if (mqMobile.matches) {
+        showSettingsPage(settingsPage);
+        window.scrollTo(0, 0);
+        settingsDetailFromRoot = previousRouteHash
+          ? /^#\/settings\/?$/i.test(previousRouteHash)
+          : false;
+        currentRouteHash = location.hash;
+        return;
+      }
+
+      replaceHash("#/settings");
+      showSettings();
+      window.scrollTo(0, 0);
+      settingsDetailFromRoot = false;
+      currentRouteHash = location.hash;
+      return;
+    }
+
+    // `#/about-blog` 是精简后的地址；旧的 `#/post/about-blog` 仍可访问并自动跳转。
+    const match = location.hash.match(/^#\/(?:post\/)?([a-z0-9-]+)\/?$/i);
     let slug = match && postsBySlug.has(match[1]) ? match[1] : null;
     if (!slug && postOrder.length) slug = postOrder[0];
 
     if (slug) {
       showPost(slug);
-      const expected = `#/post/${slug}`;
+      const expected = postHash(slug);
       if (location.hash !== expected) replaceHash(expected);
     } else {
       showEmpty();
@@ -1762,6 +1859,8 @@
 
     window.scrollTo(0, 0);
     lastNonSettingsView = { hash: location.hash };
+    settingsDetailFromRoot = false;
+    currentRouteHash = location.hash;
   }
 
   function returnToPreviousView() {
@@ -1771,14 +1870,14 @@
     }
 
     if (postOrder.length) {
-      replaceHash(`#/post/${postOrder[0]}`);
+      replaceHash(postHash(postOrder[0]));
       routeFromHash();
     }
   }
 
   function navigateTo(slug) {
     if (!postsBySlug.has(slug)) return;
-    const target = `#/post/${slug}`;
+    const target = postHash(slug);
     if (location.hash === target) routeFromHash();
     else location.hash = target;
   }
@@ -1875,7 +1974,10 @@
   }
 
   function refreshViewForLanguage() {
-    if (isSettingsRoute()) {
+    const settingsPage = getSettingsSubpage();
+    if (settingsPage) {
+      showSettingsPage(settingsPage, { animate: false });
+    } else if (isSettingsRootRoute()) {
       showSettings({ animate: false });
     } else if (activeSlug && postsBySlug.has(activeSlug)) {
       showPost(activeSlug);
@@ -1891,6 +1993,13 @@
       `.md-select[data-select="${name}"] .md-select-trigger`
     );
     if (trigger) trigger.focus({ preventScroll: true });
+  }
+
+  function focusCheckedChoice(name) {
+    const input = dom.article.querySelector(
+      `.settings-choice-input[name="${name}"]:checked`
+    );
+    if (input) input.focus({ preventScroll: true });
   }
 
   function closeSelectMenu(select, options = {}) {
@@ -2013,14 +2122,35 @@
     refreshViewForLanguage();
     applySidebarState();
 
-    if (isSettingsRoute()) focusSelectTrigger("language");
+    if (getSettingsSubpage() === "language") focusCheckedChoice("language");
+    else if (isSettingsRootRoute()) focusSelectTrigger("language");
+  }
+
+  function backToSettings() {
+    if (settingsDetailFromRoot) {
+      history.back();
+      return;
+    }
+
+    replaceHash("#/settings");
+    routeFromHash();
+  }
+
+  function handleViewportChange() {
+    closeAllSelectMenus();
+    applySidebarState();
+
+    if (!mqMobile.matches && getSettingsSubpage()) {
+      replaceHash("#/settings");
+      routeFromHash();
+    }
   }
 
   function bindEvents() {
     window.addEventListener("hashchange", routeFromHash);
 
-    if (mqMobile.addEventListener) mqMobile.addEventListener("change", applySidebarState);
-    else if (mqMobile.addListener) mqMobile.addListener(applySidebarState);
+    if (mqMobile.addEventListener) mqMobile.addEventListener("change", handleViewportChange);
+    else if (mqMobile.addListener) mqMobile.addListener(handleViewportChange);
 
     if (systemTheme.addEventListener) {
       systemTheme.addEventListener("change", handleSystemThemeChange);
@@ -2058,9 +2188,15 @@
         return;
       }
 
-      if (isSettingsRoute()) {
+      if (isSettingsRootRoute()) {
         event.preventDefault();
         returnToPreviousView();
+        return;
+      }
+
+      if (getSettingsSubpage()) {
+        event.preventDefault();
+        location.hash = "#/settings";
       }
     });
 
@@ -2093,6 +2229,19 @@
         return;
       }
 
+      const settingsBack = event.target.closest(".settings-back");
+      if (settingsBack) {
+        backToSettings();
+        return;
+      }
+
+      const settingsNav = event.target.closest("[data-settings-page]");
+      if (settingsNav) {
+        closeAllSelectMenus();
+        location.hash = `#/settings/${settingsNav.dataset.settingsPage}`;
+        return;
+      }
+
       const selectTrigger = event.target.closest(".md-select-trigger");
       if (selectTrigger) {
         const select = selectTrigger.closest(".md-select");
@@ -2114,6 +2263,13 @@
 
       const selectOption = event.target.closest(".md-select-option");
       if (selectOption) handleSelectOptionKeydown(event, selectOption);
+    });
+
+    dom.article.addEventListener("change", (event) => {
+      const input = event.target.closest(".settings-choice-input");
+      if (!input) return;
+      if (input.name === "theme") setThemePreference(input.value);
+      else if (input.name === "language") setLanguage(input.value);
     });
 
     dom.article.addEventListener("focusout", (event) => {
