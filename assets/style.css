@@ -2037,6 +2037,8 @@ button.model-identity:active {
    and a 56px container for the single-line email item. */
 .md .reference-link {
   padding: 8px 8px 8px 18px;
+  /* 引用网页卡片的圆形站点图标在右侧，标题与域名统一靠右，贴近图标。 */
+  text-align: right;
 }
 
 .md .reference-link .profile-icon,
@@ -2188,6 +2190,11 @@ button.model-identity:active {
   letter-spacing: 0.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.md .reference-link .profile-title,
+.md .reference-link .profile-meta {
+  text-align: right;
 }
 
 /* ---------- MakerWorld paired links ---------- */
