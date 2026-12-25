@@ -397,17 +397,11 @@
 
     setupModel(gltf, overrideLayers) {
       const model = gltf.scene;
+      // 保持统一的 Z 轴向上设置：载入后转为 Three.js 的 Y-up 场景。
+      model.rotation.x = -Math.PI / 2;
       model.updateMatrixWorld(true);
       let box = new THREE.Box3().setFromObject(model);
       if (box.isEmpty()) throw new Error("模型没有可显示的几何体");
-
-      // 源文件通常约定 Z 轴向上；Y 向尺寸更大时视为已经是 Y-up 的模型。
-      const sourceSize = box.getSize(new THREE.Vector3());
-      if (sourceSize.y <= sourceSize.z) {
-        model.rotation.x = -Math.PI / 2;
-        model.updateMatrixWorld(true);
-        box = new THREE.Box3().setFromObject(model);
-      }
 
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
@@ -540,9 +534,11 @@
 
       this.root.classList.remove("is-loading", "has-error");
       this.root.classList.add("has-model");
+      this.root.classList.toggle("single-layer", this.layerCount <= 1);
       this.setBusy(false);
       if (this.status) this.status.hidden = true;
 
+      if (this.progressWrap) this.progressWrap.hidden = this.layerCount <= 1;
       this.buildLayerProgress();
       this.setVisibleLayers(this.layerCount);
       this.resize();

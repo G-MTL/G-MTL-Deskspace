@@ -37,7 +37,9 @@
       missingTitle: "内容缺失",
       missingContent: "没有读取到 {name} 的正文内容。",
       profileHome: "{provider} 主页",
-      profileGroup: "账号主页",
+      profileGroup: "链接卡片",
+      copyEmail: "复制邮箱：{email}",
+      copiedEmail: "已复制邮箱：{email}",
       providerVideo: "{provider} 视频",
       playVideo: "播放视频：{title}",
       videoFallback: "视频",
@@ -108,7 +110,9 @@
       missingTitle: "Missing content",
       missingContent: "The content for {name} could not be read.",
       profileHome: "{provider} profile",
-      profileGroup: "Profile links",
+      profileGroup: "Link cards",
+      copyEmail: "Copy email: {email}",
+      copiedEmail: "Email copied: {email}",
       providerVideo: "{provider} video",
       playVideo: "Play video: {title}",
       videoFallback: "Video",
@@ -188,9 +192,13 @@
           children: [
             {
               type: "post",
-              slug: "domino-basic-wall-part-1",
-              title: "如何搭建交替多米诺墙（Part.1）",
-              file: "多米诺教程/如何搭建基础多米诺墙（Part.1）.md",
+              slug: "domino-tutorial-guide",
+              file: "多米诺教程/多米诺教程食用指南.md",
+            },
+            {
+              type: "post",
+              slug: "alternating-domino-wall",
+              file: "多米诺教程/如何搭建交替多米诺墙.md",
             },
           ],
         },
@@ -392,6 +400,11 @@
     youtube: { labelKey: "platformYouTube", icon: "youtube" },
     xiaohongshu: { labelKey: "platformXiaohongshu", icon: "xiaohongshu" },
     douyin: { labelKey: "platformDouyin", icon: "douyin" },
+  };
+  const REFERENCE_ICON_PATHS = {
+    "domino-tim.de": "assets/reference-icons/domino-tim.png",
+    "hevesh5.com": "assets/reference-icons/hevesh5.png",
+    "mp.weixin.qq.com": "assets/reference-icons/wechat.png",
   };
   const videoMetaCache = new Map();
   let bilibiliJsonpCounter = 0;
@@ -786,6 +799,112 @@
       <span class="makerworld-icon-wrap" aria-hidden="true"><span class="makerworld-icon"><span class="makerworld-logo"></span></span></span>
       ${makerWorldLinkHtml(pair.links[1], pair.titles[1], "right")}
     </div>`;
+  }
+
+  /* ------------------------------------------------------------------------
+     Reference web pages and email cards
+     ------------------------------------------------------------------------ */
+  function parseEmailLine(line) {
+    const trimmed = normalizeLinkLine(line);
+    if (!trimmed) return null;
+
+    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
+    if (!link) return null;
+
+    let email = link[2].trim();
+    if (/^mailto:/i.test(email)) email = email.slice(7);
+    try {
+      email = decodeURIComponent(email);
+    } catch (error) {
+      // Keep the raw address if it contains a stray percent escape.
+    }
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return null;
+
+    return { email, title: link[1].trim() };
+  }
+
+  function parseReferenceLine(line) {
+    const trimmed = normalizeLinkLine(line);
+    if (!trimmed) return null;
+    if (
+      parseVideoLine(line) ||
+      parseModelLine(line) ||
+      parseProfileLine(line) ||
+      parseMakerWorldLine(line)
+    ) {
+      return null;
+    }
+
+    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
+    if (!link) return null;
+
+    const value = normalizeProfileUrl(link[2]);
+    if (!/^(?:https?:)?\/\//i.test(value)) return null;
+
+    let url;
+    try {
+      url = new URL(value.startsWith("//") ? `https:${value}` : value);
+    } catch (error) {
+      return null;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+
+    const host = url.hostname.replace(/^www\./i, "");
+    return {
+      url: url.href,
+      title: link[1].trim() || host,
+      host,
+    };
+  }
+
+  function referenceIconHtml(host) {
+    const path = REFERENCE_ICON_PATHS[host];
+    if (!path) return icon("link");
+    return `<img class="profile-favicon" src="${escapeHtml(path)}" alt="" loading="lazy" decoding="async">`;
+  }
+
+  function referenceCardHtml(reference) {
+    return `<a class="profile-link reference-link" href="${escapeHtml(
+      reference.url
+    )}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
+      `${reference.title} · ${reference.host}`
+    )}">
+      <span class="profile-text">
+        <span class="profile-title">${escapeHtml(reference.title)}</span>
+        <span class="profile-meta">${escapeHtml(reference.host)}</span>
+      </span>
+      <span class="profile-icon" aria-hidden="true">${referenceIconHtml(reference.host)}</span>
+    </a>`;
+  }
+
+  function emailCardHtml(mail) {
+    const description = t("copyEmail", { email: mail.email });
+    return `<button class="profile-link email-link" type="button" data-email="${escapeHtml(
+      mail.email
+    )}" aria-label="${escapeHtml(description)}" title="${escapeHtml(description)}">
+      <span class="profile-icon" aria-hidden="true">${icon("mail")}</span>
+      <span class="profile-text">
+        <span class="profile-title">${escapeHtml(mail.email)}</span>
+      </span>
+    </button>`;
+  }
+
+  function parseLinkCardLine(line) {
+    return (
+      parseProfileLine(line) ||
+      parseMakerWorldLine(line) ||
+      parseEmailLine(line) ||
+      parseReferenceLine(line)
+    );
+  }
+
+  // Standalone relative/local links (for example model files) are not cards,
+  // but escaped Markdown links from an editor still need to render as a link.
+  function parsePlainLinkLine(line) {
+    const trimmed = normalizeLinkLine(line);
+    if (!trimmed) return null;
+    if (!/^\[[^\]]*\]\([^)\s]+(?:\s+["'][^"']*["'])?\)$/.test(trimmed)) return null;
+    return { text: trimmed };
   }
 
   function videoCardHtml(video, title = "") {
@@ -1356,7 +1475,8 @@
         while (lookahead < lines.length && !lines[lookahead].trim()) lookahead += 1;
         if (
           lookahead < lines.length &&
-          (parseProfileLine(lines[lookahead]) || parseMakerWorldLine(lines[lookahead]))
+          (parseProfileLine(lines[lookahead]) || parseMakerWorldLine(lines[lookahead]) ||
+            parseEmailLine(lines[lookahead]) || parseReferenceLine(lines[lookahead]))
         ) {
           index = lookahead;
           continue;
@@ -1376,6 +1496,20 @@
       const makerWorldBlock = parseMakerWorldLine(lines[index]);
       if (makerWorldBlock) {
         items.push(makerWorldRowHtml(makerWorldBlock));
+        index += 1;
+        continue;
+      }
+
+      const emailBlock = parseEmailLine(lines[index]);
+      if (emailBlock) {
+        items.push(emailCardHtml(emailBlock));
+        index += 1;
+        continue;
+      }
+
+      const referenceBlock = parseReferenceLine(lines[index]);
+      if (referenceBlock) {
+        items.push(referenceCardHtml(referenceBlock));
         index += 1;
         continue;
       }
@@ -1407,8 +1541,8 @@
       if (isTableStart(lines, lineIndex)) return true;
       if (parseModelLine(line)) return true;
       if (parseVideoLine(line)) return true;
-      if (parseProfileLine(line)) return true;
-      if (parseMakerWorldLine(line)) return true;
+      if (parseLinkCardLine(line)) return true;
+      if (parsePlainLinkLine(line)) return true;
       return false;
     };
 
@@ -1462,13 +1596,11 @@
         continue;
       }
 
-      const profileBlock = parseProfileLine(line);
-      const makerWorldBlock = profileBlock ? null : parseMakerWorldLine(line);
-      if (profileBlock || makerWorldBlock) {
+      if (parseLinkCardLine(line)) {
         flushParagraph();
-        // Consecutive profile cards and MakerWorld rows (with or without blank
-        // lines between them) share one grid. Headings, paragraphs, or other
-        // blocks end the group.
+        // Consecutive link cards, reference links, email cards, and MakerWorld
+        // rows (with or without blank lines between them) share one grid.
+        // Headings, paragraphs, or other blocks end the group.
         const group = collectLinkGroup(lines, index);
         out.push(
           `<div class="profile-links${
@@ -1476,6 +1608,14 @@
           }" role="group" aria-label="${escapeHtml(t("profileGroup"))}">${group.items.join("")}</div>`
         );
         index = group.next;
+        continue;
+      }
+
+      const plainLinkBlock = parsePlainLinkLine(line);
+      if (plainLinkBlock) {
+        flushParagraph();
+        out.push(`<p>${renderInline(plainLinkBlock.text)}</p>`);
+        index += 1;
         continue;
       }
 
@@ -2128,7 +2268,11 @@
 
     // `#/about-blog` 是精简后的地址；旧的 `#/post/about-blog` 仍可访问并自动跳转。
     const match = location.hash.match(/^#\/(?:post\/)?([a-z0-9-]+)\/?$/i);
-    let slug = match && postsBySlug.has(match[1]) ? match[1] : null;
+    const requestedSlug =
+      match && match[1] === "domino-basic-wall-part-1"
+        ? "alternating-domino-wall"
+        : match && match[1];
+    let slug = requestedSlug && postsBySlug.has(requestedSlug) ? requestedSlug : null;
     if (!slug && postOrder.length) slug = postOrder[0];
 
     if (slug) {
@@ -2194,6 +2338,37 @@
     }
     textarea.remove();
     return copied;
+  }
+
+  async function handleCopyEmail(button) {
+    const email = button.dataset.email || "";
+    if (!email) return;
+
+    window.clearTimeout(Number(button.dataset.timer || 0));
+    const copied = await writeClipboard(email);
+    const iconHost = button.querySelector(".profile-icon");
+
+    if (copied) {
+      button.classList.add("copied");
+      if (iconHost) iconHost.innerHTML = icon("check");
+      button.setAttribute("aria-label", t("copiedEmail", { email }));
+      button.title = t("copiedEmail", { email });
+    } else {
+      button.classList.remove("copied");
+      if (iconHost) iconHost.innerHTML = icon("mail");
+      button.setAttribute("aria-label", t("copyFailed"));
+      button.title = t("copyFailed");
+    }
+
+    button.dataset.timer = String(
+      window.setTimeout(() => {
+        button.classList.remove("copied");
+        if (!button.isConnected) return;
+        if (iconHost) iconHost.innerHTML = icon("mail");
+        button.setAttribute("aria-label", t("copyEmail", { email }));
+        button.title = t("copyEmail", { email });
+      }, 1700)
+    );
   }
 
   async function handleCopyCode(button) {
@@ -2509,6 +2684,12 @@
       const copyButton = event.target.closest(".code-copy");
       if (copyButton) {
         handleCopyCode(copyButton);
+        return;
+      }
+
+      const emailCard = event.target.closest(".email-link");
+      if (emailCard) {
+        handleCopyEmail(emailCard);
         return;
       }
 
