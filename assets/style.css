@@ -923,6 +923,15 @@ main {
   text-decoration-thickness: 1.5px;
 }
 
+/* Struck-through body copy is deliberately de-emphasized, so the whole
+   paragraph or list item it belongs to reads as a slightly tighter aside.
+   The parent owns line-height so its strut can actually tighten; styling only
+   the inline <del> could add leading but never reduce the line box. */
+.md p:has(del),
+.md li:has(del) {
+  line-height: 1.75;
+}
+
 .md mark {
   padding: 0.08em 0.16em;
   border-radius: 4px;
