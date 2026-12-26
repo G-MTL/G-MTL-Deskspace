@@ -25,6 +25,8 @@
         storedTheme === "light" || storedTheme === "dark" || storedTheme === "system"
           ? storedTheme
           : "system";
+      // 带 /en/ 的文章分享路径默认使用 English 界面，优先于本地保存的语言偏好。
+      if (/^#\/en\//i.test(location.hash)) storedLanguage = "en";
       var dark =
         themePreference === "dark" ||
         (themePreference === "system" &&
@@ -40,17 +42,17 @@
       // HTTP 环境按需加载字体文件；直接双击打开时改用内嵌字体，避免 file:// 跨源限制。
       var link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = location.protocol === "file:" ? "assets/fonts-inline.css" : "assets/fonts.css?v=20261226.3";
+      link.href = location.protocol === "file:" ? "assets/fonts-inline.css" : "assets/fonts.css?v=20261226.10";
       document.head.appendChild(link);
     })();
   </script>
-  <link rel="stylesheet" href="assets/style.css?v=20261226.3">
-  <script defer src="assets/vendor/three.min.js?v=20261226.3"></script>
-  <script defer src="assets/vendor/GLTFLoader.js?v=20261226.3"></script>
-  <script defer src="assets/vendor/OrbitControls.js?v=20261226.3"></script>
-  <script defer src="assets/models-inline.js?v=20261226.3"></script>
-  <script defer src="assets/model-viewer.js?v=20261226.3"></script>
-  <script defer src="assets/app.js?v=20261226.3"></script>
+  <link rel="stylesheet" href="assets/style.css?v=20261226.10">
+  <script defer src="assets/vendor/three.min.js?v=20261226.10"></script>
+  <script defer src="assets/vendor/GLTFLoader.js?v=20261226.10"></script>
+  <script defer src="assets/vendor/OrbitControls.js?v=20261226.10"></script>
+  <script defer src="assets/models-inline.js?v=20261226.10"></script>
+  <script defer src="assets/model-viewer.js?v=20261226.10"></script>
+  <script defer src="assets/app.js?v=20261226.10"></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skipToContent">跳到正文</a>
@@ -102,6 +104,11 @@
     <symbol id="i-ref-wechat" viewBox="0 0 384 310">
       <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M343.37 275.112c24.333-17.635 39.886-43.726 39.886-72.71 0-53.132-51.685-96.198-115.439-96.198-63.754 0-115.435 43.066-115.435 96.198 0 53.129 51.681 96.194 115.435 96.194 13.174 0 25.89-1.88 37.68-5.272a11.59 11.59 0 0 1 3.397-.505c2.212 0 4.23.673 6.126 1.774l25.272 14.587c.706.408 1.387.719 2.224.719a3.847 3.847 0 0 0 3.847-3.852c0-.946-.378-1.9-.618-2.808-.147-.543-3.263-12.157-5.201-19.406-.223-.811-.404-1.598-.404-2.451a7.687 7.687 0 0 1 3.23-6.27m-114.036-88.1c-8.493 0-15.385-6.89-15.385-15.393 0-8.502 6.892-15.394 15.385-15.394 8.507 0 15.394 6.892 15.394 15.394 0 8.502-6.887 15.394-15.394 15.394m76.961 0c-8.498 0-15.39-6.892-15.39-15.394 0-8.502 6.892-15.394 15.39-15.394 8.503 0 15.39 6.892 15.39 15.394 0 8.502-6.887 15.394-15.39 15.394zM138.524 0c69.11 0 126.385 42.174 136.817 97.32a153.735 153.735 0 0 0-7.523-.201c-69.775 0-126.338 47.14-126.338 105.28 0 9.806 1.644 19.292 4.655 28.295-2.523.113-5.055.18-7.611.18-15.806 0-31.065-2.262-45.215-6.328a13.889 13.889 0 0 0-4.074-.61c-2.658 0-5.071.812-7.354 2.128l-30.326 17.51c-.845.487-1.669.861-2.67.861a4.614 4.614 0 0 1-4.617-4.617c0-1.143.455-2.283.745-3.376l6.24-23.282c.265-.98.487-1.922.487-2.944a9.23 9.23 0 0 0-3.876-7.526C18.657 181.53 0 150.222 0 115.44 0 51.685 62.017 0 138.524 0zM92.346 96.968c10.206 0 18.472-8.267 18.472-18.472 0-10.201-8.266-18.468-18.472-18.468-10.196 0-18.467 8.267-18.467 18.468 0 10.205 8.27 18.472 18.467 18.472zm92.355 0c10.201 0 18.472-8.267 18.472-18.472 0-10.201-8.27-18.468-18.472-18.468-10.205 0-18.471 8.267-18.471 18.468 0 10.205 8.266 18.472 18.471 18.472z"/>
     </symbol>
+    <!-- Official QQ penguin silhouette, normalized to a rounded 24-unit MD3
+         glyph. The QQ contact card renders it as a filled brand-blue mark on
+         its tonal circle; the tri-colour ring of the 96px site icon is omitted
+         so the penguin stays legible at the card's 26/23px optical size. -->
+    <symbol id="i-qq-penguin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M21.395 15.035a40 40 0 0 0-.803-2.264l-1.079-2.695c.001-.032.014-.562.014-.836C19.526 4.632 17.351 0 12 0S4.474 4.632 4.474 9.241c0 .274.013.804.014.836l-1.08 2.695a39 39 0 0 0-.802 2.264c-1.021 3.283-.69 4.643-.438 4.673.54.065 2.103-2.472 2.103-2.472 0 1.469.756 3.387 2.394 4.771-.612.188-1.363.479-1.845.835-.434.32-.379.646-.301.778.343.578 5.883.369 7.482.189 1.6.18 7.14.389 7.483-.189.078-.132.132-.458-.301-.778-.483-.356-1.233-.646-1.846-.836 1.637-1.384 2.393-3.302 2.393-4.771 0 0 1.563 2.537 2.103 2.472.251-.03.581-1.39-.438-4.673"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.2" width="18" height="13.6" rx="3"/><path d="m4.6 7.6 7.4 5 7.4-5"/></symbol>
     <symbol id="i-bilibili" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="4"/><path d="m8 3.5 3 3.5M16 3.5 13 7M9 12.3v2M15 12.3v2"/></symbol>
     <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="4"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor" stroke="none"/></symbol>
@@ -249,6 +256,142 @@
 
 
 ### 总之，欢迎来到重原的桌面。侧边栏里可能会有你需要的东西。
+  </script>
+
+  <!-- 2027 超连锁新春晚会投稿必读（与 2027超连锁新春晚会投稿必读.md 同步；运行时由 app.js 读取） -->
+  <script type="text/markdown" id="md-2027-hyperlink-xc-gala-guide">
+# 2027 超连锁新春晚会 投稿必读
+
+
+
+##### 作品要求
+
+* 请投稿时长≥45秒的视频（不含片头时长）。视频比例为16:9，最低画质要求为1080P，帧率须≥30FPS。
+* 视频类型不限（独立作品、接力、小作品合集等均可，请以多米诺骨牌/炸弹棍/戈德堡装置为主题）。
+
+> 鉴于可能出现的高度相似作品，多米诺合集、个人混剪类作品优先级较低，请谅解。
+
+* 每人至多投稿三个作品。
+
+> 如果你准备了多个高关联性作品，我们建议将其合为一稿。
+
+* 禁止投稿违反法律法规以及公序良俗的内容。
+
+
+
+##### 投稿须知
+
+* 通常情况下，投稿者至少需要拥有一个符合要求的视频平台账号及联系方式：
+
+&#x09;| 视频平台账号 | 联系方式 |
+
+&#x09;| :--- | :--- |
+
+&#x09;| **哔哩哔哩** | **QQ / 邮箱** |
+
+&#x09;| YouTube | Discord |
+
+&#x09;> 视频平台账号用于识别投稿者身份，以便在投稿前进行关联；联系方式用于回复作品投稿情况和其他注意事项。
+
+&#x09;>
+
+&#x09;> 所有视频都需要在哔哩哔哩播出，故我们推荐您在投稿中优先填入哔哩哔哩账号信息。允许寻找代投。
+
+* 投稿作品要求分为两类：
+
+> 原创投稿：必须是未在网络上发布过的视频。原创投稿在晚会播出前不允许正式公开。
+
+>
+
+> 公开投稿：在2026年1月1日00:00 - 2026年12月31日23:59公开的投稿。
+
+* 截稿日见下表：
+
+&#x09;| 原创投稿 | 公开投稿 |
+
+&#x09;| :----- | :----- |
+
+&#x09;| 2027年1月31日23:59 | 2027年1月25日23:59 |
+
+* 作品归属权由投稿者所有，投稿（且入选）即代表授予超连锁新春晚会转播权。
+* 不接受匿名投稿。质量过低的稿件可能不会入选。
+
+
+
+##### 其他注意事项
+
+1. 投稿请QQ联系**吾玖鲶**或主创邮箱**3807870423@qq.com。**
+\\\[QQ](3807870423)(吾玖鲶)
+\\\[邮箱](3807870423@qq.com)(吾玖鲶)
+2. 投稿时请注明作品名、作品类型、作者 (Bilibili用户名及UID；YouTube账号名及主页)
+3. 原创投稿将在发送投稿后5日内收到通过情况概览，公开投稿的通过情况将在2027年1月27日统一发出。
+4. 晚会预定的正式播出时间为2027年2月5日19:00，原创作品公开限制在2027年2月6日解禁。
+5. 涉及时间安排的部分以北京时间（GMT+8）为准。
+6. 创作交流群： （施工中）
+  </script>
+
+  <!-- Submission Guide for 2027 Hyperlink X.C. Gala（与 2027超连锁新春晚会投稿必读.en.md 同步；English 界面及离线回退使用） -->
+  <script type="text/markdown" id="md-2027-hyperlink-xc-gala-guide-en">
+# Submission Guide for 2027 Hyperlink X.C. Gala
+
+
+
+##### Entry Requirements
+
+* Submit a video that is at least 45 seconds long (excluding the intro). The video must have a 16:9 aspect ratio, a minimum resolution of 1080p, and a frame rate of at least 30 fps.
+* Any video format is welcome (Setups, screenlinks, compilations of short works, and so on), as long as the theme is dominoes, stick bombs, or Rube Goldberg machines.
+
+> In view of the possibility of highly similar entries, domino compilations and personal montages may receive lower priority. We appreciate your understanding.
+
+* Each person may submit at most three works.
+
+> If you have prepared several closely related works, we recommend combining them into a single submission.
+
+* Submissions containing content that violates laws or regulations or is contrary to public order and good morals are prohibited.
+
+
+
+##### Submission Information
+
+* As a general rule, submitters must have at least one eligible video-platform account and a contact method:
+
+|Video-platform account|Contact method|
+|-|-|
+|**Bilibili**|**QQ / Email**|
+|YouTube|Discord|
+
+> Video-platform accounts are used to identify submitters and link entries to their creators before submission; contact details are used to reply about the status of submissions and other important notices.
+>
+> All videos need to be broadcast on Bilibili, so we recommend prioritizing Bilibili account information in your submission, but having someone else submit on your behalf is also allowed.
+
+* Submissions fall into two categories:
+
+> Original submission: The work must be a video that has never been published online. Original submissions must not be publicly released before the gala airs.
+>
+> Public submission: A submission made public between 00:00 on January 1, 2026 and 23:59 on December 31, 2026.
+
+* Individual submitters must be at least 13 years old. If you are under 13, please take part under the guidance of a parent.
+* The submission deadlines are listed below:
+
+|Original submissions|Public submissions|
+|-|-|
+|January 31, 2027, 23:59|January 25, 2027, 23:59|
+
+* Ownership of each work remains with its submitter. Submitting a work (and having it selected) grants the Hyperlink X.C. Gala the right to stream it.
+* Anonymous submissions are not accepted. Submissions of very low quality may not be selected.
+
+
+
+##### Other Important Notes
+
+1. To submit, please contact **吾玖鲶** via QQ or send an email to the lead organizer at **3807870423@qq.com**.
+[QQ](3807870423)(吾玖鲶)
+[Email](3807870423@qq.com)(吾玖鲶)
+2. When submitting, please include the title of the work, its type, and creator information (Bilibili username and space URL; YouTube channel name and channel URL).
+3. Original submissions will receive an overview of their acceptance status within five days of sending the submission. The acceptance status of public submissions will be sent out all at once on January 27, 2027.
+4. The gala is scheduled to stream officially at 19:00 on February 5, 2027. The public-release restriction on original works will be lifted on February 6, 2027.
+5. All times in the schedule are Beijing Time (GMT+8).
+6. Creator discussion group: (under construction)
   </script>
 
   <!-- 交替多米诺墙教程（与 多米诺教程/如何搭建交替多米诺墙.md；运行时由 app.js 读取） -->
