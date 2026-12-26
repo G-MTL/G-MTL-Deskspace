@@ -401,10 +401,13 @@
     xiaohongshu: { labelKey: "platformXiaohongshu", icon: "xiaohongshu" },
     douyin: { labelKey: "platformDouyin", icon: "douyin" },
   };
-  const REFERENCE_ICON_PATHS = {
-    "domino-tim.de": "assets/reference-icons/domino-tim.png",
-    "hevesh5.com": "assets/reference-icons/hevesh5.png",
-    "mp.weixin.qq.com": "assets/reference-icons/wechat.png",
+  // Brand marks redrawn as rounded vector glyphs for the reference cards.
+  // Each keeps the silhouette and hue of the original website icon, while the
+  // tonal circle, optical sizing, and state layers follow the MD3 card system.
+  const REFERENCE_ICON_NAMES = {
+    "domino-tim.de": "domino-tim",
+    "hevesh5.com": "hevesh5",
+    "mp.weixin.qq.com": "wechat",
   };
   const videoMetaCache = new Map();
   let bilibiliJsonpCounter = 0;
@@ -835,8 +838,20 @@
       return null;
     }
 
-    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
+    // Optional card modifier: [name](https://…){style=account|right}
+    // account (default): icon left, text left, matching the homepage accounts.
+    // right: text left / icon right, with the text right-aligned.
+    const link = trimmed.match(
+      /^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)(?:\s*\{([^{}]*)\})?$/
+    );
     if (!link) return null;
+
+    let style = "account";
+    if (link[3] !== undefined) {
+      const modifier = link[3].match(/^\s*style\s*=\s*(account|right)\s*$/i);
+      if (!modifier) return null;
+      style = modifier[1].toLowerCase();
+    }
 
     const value = normalizeProfileUrl(link[2]);
     if (!/^(?:https?:)?\/\//i.test(value)) return null;
@@ -854,26 +869,35 @@
       url: url.href,
       title: link[1].trim() || host,
       host,
+      style,
     };
   }
 
+  function referenceIconName(host) {
+    return REFERENCE_ICON_NAMES[host] || "link";
+  }
+
   function referenceIconHtml(host) {
-    const path = REFERENCE_ICON_PATHS[host];
-    if (!path) return icon("link");
-    return `<img class="profile-favicon" src="${escapeHtml(path)}" alt="" loading="lazy" decoding="async">`;
+    const iconName = referenceIconName(host);
+    return icon(iconName === "link" ? "link" : `ref-${iconName}`);
   }
 
   function referenceCardHtml(reference) {
-    return `<a class="profile-link reference-link" href="${escapeHtml(
+    const style = reference.style === "right" ? "right" : "account";
+    const styleClass = style === "right" ? " reference-link--right" : "";
+    const iconName = referenceIconName(reference.host);
+    return `<a class="profile-link reference-link${styleClass}" data-card-style="${style}" data-reference-icon="${escapeHtml(
+      iconName
+    )}" href="${escapeHtml(
       reference.url
     )}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
       `${reference.title} · ${reference.host}`
     )}">
+      <span class="profile-icon" aria-hidden="true">${referenceIconHtml(reference.host)}</span>
       <span class="profile-text">
         <span class="profile-title">${escapeHtml(reference.title)}</span>
         <span class="profile-meta">${escapeHtml(reference.host)}</span>
       </span>
-      <span class="profile-icon" aria-hidden="true">${referenceIconHtml(reference.host)}</span>
     </a>`;
   }
 
@@ -887,6 +911,75 @@
         <span class="profile-title">${escapeHtml(mail.email)}</span>
       </span>
     </button>`;
+  }
+
+  // A rendered reference card can also be pasted back into Markdown as its
+  // own HTML element (the guide's three citation cards are authored this way).
+  // Accept that element across multiple lines, then rebuild it from the same
+  // trusted template as Markdown reference links so its classes, icon,
+  // attributes, and right-hand variant stay identical to generated cards.
+  function parseRawReferenceCard(lines, start) {
+    if (!/^<a\b/i.test(String(lines[start] || "").trim())) return null;
+
+    let end = start;
+    let markup = lines[start].trim();
+    const closeTag = /<\/a>\s*$/i;
+    while (!closeTag.test(markup) && end + 1 < lines.length && end - start < 40) {
+      end += 1;
+      markup += "\n" + lines[end];
+    }
+    if (!closeTag.test(markup)) return null;
+
+    const template = document.createElement("template");
+    template.innerHTML = markup.trim();
+    if (template.content.childNodes.length !== 1) return null;
+
+    const anchor = template.content.firstElementChild;
+    if (
+      !anchor ||
+      anchor.tagName !== "A" ||
+      !anchor.classList.contains("profile-link") ||
+      !anchor.classList.contains("reference-link")
+    ) {
+      return null;
+    }
+
+    const textWrap = Array.from(anchor.children).find((child) =>
+      child.classList.contains("profile-text")
+    );
+    const titleEl = textWrap
+      ? Array.from(textWrap.children).find((child) =>
+          child.classList.contains("profile-title")
+        )
+      : null;
+    const title = titleEl ? titleEl.textContent.trim() : "";
+    if (!title) return null;
+
+    const row = anchor.getAttribute("data-card-style");
+    const style =
+      anchor.classList.contains("reference-link--right") || /^right$/i.test(row || "")
+        ? "right"
+        : "account";
+
+    let url;
+    try {
+      const value = normalizeProfileUrl(anchor.getAttribute("href"));
+      if (!/^https?:\/\//i.test(value)) return null;
+      url = new URL(value);
+    } catch (error) {
+      return null;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+
+    return {
+      html: referenceCardHtml({
+        url: url.href,
+        title,
+        host: url.hostname.replace(/^www\./i, ""),
+        style,
+      }),
+      next: end + 1,
+    };
   }
 
   function parseLinkCardLine(line) {
@@ -1476,7 +1569,8 @@
         if (
           lookahead < lines.length &&
           (parseProfileLine(lines[lookahead]) || parseMakerWorldLine(lines[lookahead]) ||
-            parseEmailLine(lines[lookahead]) || parseReferenceLine(lines[lookahead]))
+            parseEmailLine(lines[lookahead]) || parseReferenceLine(lines[lookahead]) ||
+            parseRawReferenceCard(lines, lookahead))
         ) {
           index = lookahead;
           continue;
@@ -1514,6 +1608,13 @@
         continue;
       }
 
+      const rawReferenceBlock = parseRawReferenceCard(lines, index);
+      if (rawReferenceBlock) {
+        items.push(rawReferenceBlock.html);
+        index = rawReferenceBlock.next;
+        continue;
+      }
+
       break;
     }
 
@@ -1542,6 +1643,7 @@
       if (parseModelLine(line)) return true;
       if (parseVideoLine(line)) return true;
       if (parseLinkCardLine(line)) return true;
+      if (parseRawReferenceCard(lines, lineIndex)) return true;
       if (parsePlainLinkLine(line)) return true;
       return false;
     };
@@ -1596,7 +1698,7 @@
         continue;
       }
 
-      if (parseLinkCardLine(line)) {
+      if (parseLinkCardLine(line) || parseRawReferenceCard(lines, index)) {
         flushParagraph();
         // Consecutive link cards, reference links, email cards, and MakerWorld
         // rows (with or without blank lines between them) share one grid.

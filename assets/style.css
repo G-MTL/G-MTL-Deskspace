@@ -30,6 +30,17 @@
   --brand-xiaohongshu: #d92b45;
   --brand-douyin: #161823;
   --brand-makerworld: #008a45;
+  --brand-domino-tim: #175676;
+  --brand-hevesh5: #4f46e5;
+  --brand-wechat: #008a45;
+
+  /* H5 spectral glyph: deeper tones keep ≥3:1 contrast on the light circle. */
+  --ref-h5-gold: #b36a00;
+  --ref-h5-green: #0b8a48;
+  --ref-h5-cyan: #087fa8;
+  --ref-h5-blue: #2563eb;
+  --ref-h5-violet: #5b46d9;
+  --ref-h5-magenta: #c026d3;
 
   --surface: #fcf8f4;
   --on-surface: #211a18;
@@ -101,6 +112,17 @@ html[data-theme="dark"] {
   --brand-xiaohongshu: #ff8fa3;
   --brand-douyin: #f1eef2;
   --brand-makerworld: #7fe0a6;
+  --brand-domino-tim: #8fd3f4;
+  --brand-hevesh5: #a5b4fc;
+  --brand-wechat: #7fe0a6;
+
+  /* Brighter spectral tones retain the same contrast on the dark circle. */
+  --ref-h5-gold: #ffc857;
+  --ref-h5-green: #4ade80;
+  --ref-h5-cyan: #38bdf8;
+  --ref-h5-blue: #6ea8ff;
+  --ref-h5-violet: #b9a5ff;
+  --ref-h5-magenta: #e879f9;
 
   --surface: #141112;
   --on-surface: #ede0dc;
@@ -831,11 +853,13 @@ main {
   text-wrap: balance;
 }
 
-/* 小节级别标题按可用宽度自然换行，避免均衡换行造成断句突兀。 */
+/* 小节级别标题按可用宽度自然换行，避免均衡换行造成断句突兀；
+   它们常承载完整短句，单独放宽行高，让多行标题比大标题更舒展。 */
 .md h4,
 .md h5,
 .md h6 {
   text-wrap: wrap;
+  line-height: 1.65;
 }
 
 .md h1 {
@@ -2031,23 +2055,16 @@ button.model-identity:active {
     background-color 0.18s var(--ease);
 }
 
-/* Reference web pages mirror a profile card: text on the left, icon on the
-   right. Email keeps the profile-card order and turns the whole card into a
-   copy action. Both use MD3 list geometry: a 40px image/avatar, a 24px glyph,
-   and a 56px container for the single-line email item. */
-.md .reference-link {
-  padding: 8px 8px 8px 18px;
-  /* 引用网页卡片的圆形站点图标在右侧，标题与域名统一靠右，贴近图标。 */
-  text-align: right;
-}
-
-.md .reference-link .profile-icon,
+/* Reference web pages use the same account-card layout: a tinted circular
+   site icon on the left with the title and domain stacked to its right.
+   Email keeps the profile-card order and turns the whole card into a copy
+   action, using MD3 list geometry: a 40px image/avatar, a 24px glyph, and a
+   56px container for the single-line email item. */
 .md .email-link .profile-icon {
   width: 40px;
   height: 40px;
 }
 
-.md .reference-link .profile-icon .ic,
 .md .email-link .profile-icon .ic {
   width: 24px;
   height: 24px;
@@ -2122,6 +2139,39 @@ button.model-identity:active {
   --profile-color: var(--brand-douyin);
 }
 
+/* Brand hues preserve each original website icon inside the shared MD3 tonal
+   circle: deep domino blue, the H5 spectrum, and WeChat green. */
+.md .reference-link[data-reference-icon="domino-tim"] {
+  --profile-color: var(--brand-domino-tim);
+}
+
+.md .reference-link[data-reference-icon="hevesh5"] {
+  --profile-color: var(--brand-hevesh5);
+}
+
+.md .reference-link[data-reference-icon="wechat"] {
+  --profile-color: var(--brand-wechat);
+}
+
+/* The leaning domino mark is optically wider than the square UI glyphs, so it
+   gets a 34×32 viewport inside the same 56/48px tonal circle. */
+.md .reference-link[data-reference-icon="domino-tim"] .profile-icon .ic {
+  width: 34px;
+  height: 32px;
+}
+
+/* Optical sizing for the denser brand marks: the H5 monoline needs extra
+   weight to read at card size, and the wide WeChat bubbles balance it. */
+.md .reference-link[data-reference-icon="hevesh5"] .profile-icon .ic {
+  width: 30px;
+  height: 30px;
+}
+
+.md .reference-link[data-reference-icon="wechat"] .profile-icon .ic {
+  width: 28px;
+  height: 28px;
+}
+
 .md .profile-icon {
   position: relative;
   z-index: 1;
@@ -2141,16 +2191,13 @@ button.model-identity:active {
   height: 26px;
 }
 
-.md .profile-favicon {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  margin: 0;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: none;
+/* {style=right} mirrors the account-card treatment for citations: the same
+   tinted circle and rounded glyph sit on the right, the text stays on the left,
+   and both text lines align to the right beside the icon. */
+.md .reference-link--right {
+  flex-direction: row-reverse;
+  padding: 8px 8px 8px 18px;
+  text-align: right;
 }
 
 .md .profile-link:hover .profile-icon {
@@ -2190,11 +2237,6 @@ button.model-identity:active {
   letter-spacing: 0.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.md .reference-link .profile-title,
-.md .reference-link .profile-meta {
-  text-align: right;
 }
 
 /* ---------- MakerWorld paired links ---------- */
@@ -3014,8 +3056,7 @@ button.model-identity:active {
     padding: 6px 10px 6px 6px;
   }
 
-  .md .reference-link {
-    min-height: 72px;
+  .md .reference-link--right {
     padding: 6px 6px 6px 10px;
   }
 
