@@ -9,6 +9,8 @@
   <title>重原的桌面（G-MTL's Deskspace）</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
+  <!-- 静态资源版本：修改 assets 下的 CSS、JS 或字体后统一递增，避免 GitHub Pages
+       的旧缓存（max-age=600）与刚部署的 index.html 混用。 -->
   <script>
     (function () {
       // 在首次绘制前恢复外观与界面语言，避免主题闪烁。
@@ -38,17 +40,17 @@
       // HTTP 环境按需加载字体文件；直接双击打开时改用内嵌字体，避免 file:// 跨源限制。
       var link = document.createElement("link");
       link.rel = "stylesheet";
-      link.href = location.protocol === "file:" ? "assets/fonts-inline.css" : "assets/fonts.css";
+      link.href = location.protocol === "file:" ? "assets/fonts-inline.css" : "assets/fonts.css?v=20261226.1";
       document.head.appendChild(link);
     })();
   </script>
-  <link rel="stylesheet" href="assets/style.css">
-  <script defer src="assets/vendor/three.min.js"></script>
-  <script defer src="assets/vendor/GLTFLoader.js"></script>
-  <script defer src="assets/vendor/OrbitControls.js"></script>
-  <script defer src="assets/models-inline.js"></script>
-  <script defer src="assets/model-viewer.js"></script>
-  <script defer src="assets/app.js"></script>
+  <link rel="stylesheet" href="assets/style.css?v=20261226.1">
+  <script defer src="assets/vendor/three.min.js?v=20261226.1"></script>
+  <script defer src="assets/vendor/GLTFLoader.js?v=20261226.1"></script>
+  <script defer src="assets/vendor/OrbitControls.js?v=20261226.1"></script>
+  <script defer src="assets/models-inline.js?v=20261226.1"></script>
+  <script defer src="assets/model-viewer.js?v=20261226.1"></script>
+  <script defer src="assets/app.js?v=20261226.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skipToContent">跳到正文</a>
