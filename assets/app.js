@@ -40,6 +40,8 @@
       profileGroup: "链接卡片",
       copyEmail: "复制邮箱：{email}",
       copiedEmail: "已复制邮箱：{email}",
+      copyQQ: "复制 QQ：{qq}",
+      copiedQQ: "已复制 QQ：{qq}",
       providerVideo: "{provider} 视频",
       playVideo: "播放视频：{title}",
       videoFallback: "视频",
@@ -113,6 +115,8 @@
       profileGroup: "Link cards",
       copyEmail: "Copy email: {email}",
       copiedEmail: "Email copied: {email}",
+      copyQQ: "Copy QQ: {qq}",
+      copiedQQ: "QQ copied: {qq}",
       providerVideo: "{provider} video",
       playVideo: "Play video: {title}",
       videoFallback: "Video",
@@ -186,6 +190,13 @@
           file: "到底谁还搞个人博客啊.md",
         },
         {
+          type: "post",
+          slug: "2027-hyperlink-xc-gala-guide",
+          file: "2027超连锁新春晚会投稿必读.md",
+          fileEn: "2027超连锁新春晚会投稿必读.en.md",
+          titleEn: "Submission Guide for 2027 Hyperlink X.C. Gala",
+        },
+        {
           type: "folder",
           id: "domino-tutorials",
           name: "多米诺教程",
@@ -228,6 +239,14 @@
   // 暂时隐藏没有文章的文件夹（连同只包含空文件夹的父级）。
   // 以后想恢复显示，把这里改成 false 即可。
   const HIDE_EMPTY_FOLDERS = true;
+
+  // 旧地址或迁移前的 slug 仍可访问，路由时会替换成当前的规范地址。
+  const POST_SLUG_ALIASES = {
+    "domino-basic-wall-part-1": "alternating-domino-wall",
+    "2027-hyperlink-chunjie-gala-guide": "2027-hyperlink-xc-gala-guide",
+    "2027-superchain-gala-guide": "2027-hyperlink-xc-gala-guide",
+    "gala-guide": "2027-hyperlink-xc-gala-guide",
+  };
 
   function pruneEmptyFolders(nodes) {
     return nodes.flatMap((node) => {
@@ -296,12 +315,17 @@
   }
 
   function postTitle(post) {
+    if (language === "en" && post.titleEn) return post.titleEn;
     if (post.title) return post.title;
     return postFileName(post).replace(/\.md$/i, "");
   }
 
+  // 有英文译文的文章在 English 界面使用可独立分享的 #/en/<slug>；
+  // 中文界面及未翻译文章仍使用 #/<slug>。
   function postHash(slug) {
-    return `#/${encodeURIComponent(slug)}`;
+    const post = postsBySlug.get(slug);
+    const prefix = language === "en" && post && post.fileEn ? "en/" : "";
+    return `#/${prefix}${encodeURIComponent(slug)}`;
   }
 
   function normalizeMarkdown(markdown) {
@@ -309,6 +333,9 @@
       .replace(/\r\n?/g, "\n")
       .replace(/^\n+/, "")
       .replace(/\s+$/, "")
+      // Some editors export leading tab indentation as a numeric HTML entity.
+      // It is layout indentation, not literal copy, so restore it before parsing.
+      .replace(/^[ \t]*&#x0*9;[ \t]*/gim, "")
       // Some Markdown exports escape strikethrough markers. Restore them so
       // \~\~text\~\~ displays as a proper strikethrough in the article.
       .replace(/\\~\\~/g, "~~");
@@ -319,8 +346,13 @@
     return node ? normalizeMarkdown(node.textContent) : null;
   }
 
+  // 有译文时，English 界面优先读取译文；没有译文的文章继续显示中文原文。
+  function translatedSourceFile(post) {
+    return language === "en" && post.fileEn ? post.fileEn : null;
+  }
+
   function sourceMarkdownPath(post) {
-    return String(post.file)
+    return String(translatedSourceFile(post) || post.file)
       .split(/[\\/]+/)
       .filter(Boolean)
       .map(encodeURIComponent)
@@ -340,10 +372,11 @@
       try {
         return await readSourceMarkdown(post);
       } catch (error) {
-        console.warn(`读取源文件失败，改用 index.html 内嵌正文：${post.file}`, error);
+        const file = translatedSourceFile(post) || post.file;
+        console.warn(`读取源文件失败，改用 index.html 内嵌正文：${file}`, error);
       }
     }
-    return readEmbeddedMarkdown(post.slug);
+    return readEmbeddedMarkdown(translatedSourceFile(post) ? `${post.slug}-en` : post.slug);
   }
 
   /* ------------------------------------------------------------------------
@@ -425,9 +458,9 @@
   function normalizeLinkLine(line) {
     return String(line || "")
       .trim()
-      .replace(/\\\[/g, "[")
-      .replace(/\\\]/g, "]")
-      .replace(/\\_/g, "_");
+      .replace(/\\+\[/g, "[")
+      .replace(/\\+\]/g, "]")
+      .replace(/\\+_/g, "_");
   }
 
   function parseVideoUrl(rawUrl) {
@@ -562,7 +595,7 @@
   function normalizeProfileUrl(rawUrl) {
     return String(rawUrl || "")
       .trim()
-      .replace(/\\_/g, "_")
+      .replace(/\\+_/g, "_")
       .replace(/\\+&/g, "&")
       .replace(/&amp;/g, "&");
   }
@@ -811,7 +844,10 @@
     const trimmed = normalizeLinkLine(line);
     if (!trimmed) return null;
 
-    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)$/);
+    // [label](address) or [label](address)(display name).
+    const link = trimmed.match(
+      /^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)(?:\s*\(([^()]*)\))?$/
+    );
     if (!link) return null;
 
     let email = link[2].trim();
@@ -823,7 +859,42 @@
     }
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return null;
 
-    return { email, title: link[1].trim() };
+    const label = link[1].trim();
+    const name = (link[3] || "").trim();
+    return {
+      type: "email",
+      email,
+      value: email,
+      label,
+      name,
+      meta: name || label || "邮箱",
+    };
+  }
+
+  function parseQQLine(line) {
+    const trimmed = normalizeLinkLine(line);
+    if (!trimmed) return null;
+
+    // [QQ](number)(display name): the trailing name is optional.
+    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)\)(?:\s*\(([^()]*)\))?$/);
+    if (!link) return null;
+    const label = link[1].trim();
+    const qq = link[2].trim();
+    if (!/^(?:qq|qq号|腾讯qq)$/i.test(label) || !/^[1-9]\d{4,11}$/.test(qq)) return null;
+
+    const name = (link[3] || "").trim();
+    return {
+      type: "qq",
+      qq,
+      value: qq,
+      label,
+      name,
+      meta: name || label,
+    };
+  }
+
+  function parseContactLine(line) {
+    return parseQQLine(line) || parseEmailLine(line);
   }
 
   function parseReferenceLine(line) {
@@ -901,14 +972,23 @@
     </a>`;
   }
 
-  function emailCardHtml(mail) {
-    const description = t("copyEmail", { email: mail.email });
-    return `<button class="profile-link email-link" type="button" data-email="${escapeHtml(
-      mail.email
-    )}" aria-label="${escapeHtml(description)}" title="${escapeHtml(description)}">
-      <span class="profile-icon" aria-hidden="true">${icon("mail")}</span>
+  function contactCardHtml(contact) {
+    const isEmail = contact.type === "email";
+    const iconName = isEmail ? "mail" : "qq-penguin";
+    const description = isEmail
+      ? t("copyEmail", { email: contact.value })
+      : t("copyQQ", { qq: contact.value });
+    const typeClass = isEmail ? " email-link" : " qq-link";
+    const emailAttr = isEmail ? ` data-email="${escapeHtml(contact.email)}"` : "";
+    return `<button class="profile-link contact-link${typeClass}" type="button" data-contact-type="${escapeHtml(
+      contact.type
+    )}" data-contact-value="${escapeHtml(contact.value)}" data-contact-icon="${iconName}"${emailAttr} aria-label="${escapeHtml(
+      description
+    )}" title="${escapeHtml(description)}">
+      <span class="profile-icon" aria-hidden="true">${icon(iconName)}</span>
       <span class="profile-text">
-        <span class="profile-title">${escapeHtml(mail.email)}</span>
+        <span class="profile-title">${escapeHtml(contact.value)}</span>
+        <span class="profile-meta">${escapeHtml(contact.meta)}</span>
       </span>
     </button>`;
   }
@@ -986,7 +1066,7 @@
     return (
       parseProfileLine(line) ||
       parseMakerWorldLine(line) ||
-      parseEmailLine(line) ||
+      parseContactLine(line) ||
       parseReferenceLine(line)
     );
   }
@@ -1383,7 +1463,9 @@
      tables, links/images, horizontal rules.
      ------------------------------------------------------------------------ */
   const LIST_RE = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
-  const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+  // GFM delimiter cells accept one or more hyphens, so compact tables such as
+  // `|Title A|Title B|` / `|-|-|` render the same as the spaced, longer form.
+  const TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/;
 
   function resolveUrl(raw) {
     const url = String(raw).trim();
@@ -1483,7 +1565,8 @@
     const first = lines[start].match(LIST_RE);
     const baseIndent = first[1].length;
     const ordered = /\d+\./.test(first[2]);
-    let html = ordered ? "<ol>" : "<ul>";
+    const startNumber = ordered ? parseInt(first[2], 10) : 1;
+    let html = ordered ? `<ol${startNumber > 1 ? ` start="${startNumber}"` : ""}>` : "<ul>";
     let index = start;
 
     while (index < lines.length) {
@@ -1569,7 +1652,7 @@
         if (
           lookahead < lines.length &&
           (parseProfileLine(lines[lookahead]) || parseMakerWorldLine(lines[lookahead]) ||
-            parseEmailLine(lines[lookahead]) || parseReferenceLine(lines[lookahead]) ||
+            parseContactLine(lines[lookahead]) || parseReferenceLine(lines[lookahead]) ||
             parseRawReferenceCard(lines, lookahead))
         ) {
           index = lookahead;
@@ -1594,9 +1677,9 @@
         continue;
       }
 
-      const emailBlock = parseEmailLine(lines[index]);
-      if (emailBlock) {
-        items.push(emailCardHtml(emailBlock));
+      const contactBlock = parseContactLine(lines[index]);
+      if (contactBlock) {
+        items.push(contactCardHtml(contactBlock));
         index += 1;
         continue;
       }
@@ -1740,9 +1823,24 @@
       if (/^\s*>/.test(line)) {
         flushParagraph();
         const quoteLines = [];
-        while (index < lines.length && /^\s*>/.test(lines[index])) {
-          quoteLines.push(lines[index].replace(/^\s*>\s?/, ""));
-          index += 1;
+        while (index < lines.length) {
+          if (/^\s*>/.test(lines[index])) {
+            quoteLines.push(lines[index].replace(/^\s*>\s?/, ""));
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) {
+            // Exported quotes may keep blank lines between paragraphs. Stay
+            // in the same blockquote when the next non-blank line is quoted.
+            let lookahead = index + 1;
+            while (lookahead < lines.length && !lines[lookahead].trim()) lookahead += 1;
+            if (lookahead < lines.length && /^\s*>/.test(lines[lookahead])) {
+              quoteLines.push("");
+              index = lookahead;
+              continue;
+            }
+          }
+          break;
         }
         out.push(`<blockquote>${parseBlocks(quoteLines)}</blockquote>`);
         continue;
@@ -1858,12 +1956,28 @@
   let lastNonSettingsView = null;
   let currentRouteHash = null;
   let settingsDetailFromRoot = false;
-  let language = loadLanguage();
+  // 直接打开 /en/ 分享链接时，首次渲染前就切到英文，避免界面先闪一下中文。
+  let language = /^#\/en\//i.test(location.hash) ? "en" : loadLanguage();
   let themePreference = loadThemePreference();
 
   function loadLanguage() {
     const saved = storageGet(STORAGE_KEYS.language);
     return SUPPORTED_LANGUAGES.includes(saved) ? saved : DEFAULT_LANGUAGE;
+  }
+
+  // 应用界面语言并持久化偏好；切换译文页面时，地址也会随当前语言规范化。
+  function adoptLanguage(next) {
+    if (!SUPPORTED_LANGUAGES.includes(next)) return false;
+    const changed = language !== next;
+    if (changed) {
+      language = next;
+      htmlEl.lang = next;
+      applyStaticLanguage();
+    }
+    if (changed || storageGet(STORAGE_KEYS.language) !== next) {
+      storageSet(STORAGE_KEYS.language, next);
+    }
+    return changed;
   }
 
   function loadThemePreference() {
@@ -2368,16 +2482,20 @@
       return;
     }
 
-    // `#/about-blog` 是精简后的地址；旧的 `#/post/about-blog` 仍可访问并自动跳转。
-    const match = location.hash.match(/^#\/(?:post\/)?([a-z0-9-]+)\/?$/i);
-    const requestedSlug =
-      match && match[1] === "domino-basic-wall-part-1"
-        ? "alternating-domino-wall"
-        : match && match[1];
+    // `#/about-blog` 是普通地址；`#/en/<slug>` 是带英文译文的分享地址，界面默认 English。
+    // 另兼容 `#/post/about-blog`，以及投稿必读曾用过的 `#-gala-guide` 写法。
+    const requestedEnglish = /^#\/en\//i.test(location.hash);
+    const match = location.hash.match(/^#(?:\/(?:en\/)?(?:post\/)?|-)([a-z0-9][a-z0-9-]*)\/?$/i);
+    const requestedSlug = match && (POST_SLUG_ALIASES[match[1]] || match[1]);
     let slug = requestedSlug && postsBySlug.has(requestedSlug) ? requestedSlug : null;
     if (!slug && postOrder.length) slug = postOrder[0];
 
     if (slug) {
+      const post = postsBySlug.get(slug);
+      // 路径优先于已保存的语言偏好：英文路径用 English，有译文的中文路径用简体中文。
+      // 没有译文的文章仍沿用当前界面语言；旧的无语言前缀地址默认回到中文版。
+      const routeLanguage = requestedEnglish ? "en" : post.fileEn ? DEFAULT_LANGUAGE : null;
+      if (routeLanguage) adoptLanguage(routeLanguage);
       showPost(slug);
       const expected = postHash(slug);
       if (location.hash !== expected) replaceHash(expected);
@@ -2387,13 +2505,22 @@
     }
 
     window.scrollTo(0, 0);
-    lastNonSettingsView = { hash: location.hash };
+    lastNonSettingsView = { hash: location.hash, slug };
     settingsDetailFromRoot = false;
     currentRouteHash = location.hash;
   }
 
   function returnToPreviousView() {
     if (lastNonSettingsView) {
+      // 若在设置页切换了语言，返回时前往当前语言对应的规范地址，而非旧的另一语言链接。
+      if (
+        lastNonSettingsView.slug &&
+        postsBySlug.has(lastNonSettingsView.slug) &&
+        postHash(lastNonSettingsView.slug) !== lastNonSettingsView.hash
+      ) {
+        navigateTo(lastNonSettingsView.slug);
+        return;
+      }
       history.back();
       return;
     }
@@ -2442,22 +2569,31 @@
     return copied;
   }
 
-  async function handleCopyEmail(button) {
-    const email = button.dataset.email || "";
-    if (!email) return;
+  function contactCopyMessage(button, copied) {
+    const value = button.dataset.contactValue || button.dataset.email || "";
+    if (button.dataset.contactType === "qq") {
+      return t(copied ? "copiedQQ" : "copyQQ", { qq: value });
+    }
+    return t(copied ? "copiedEmail" : "copyEmail", { email: value });
+  }
+
+  async function handleCopyContact(button) {
+    const value = button.dataset.contactValue || button.dataset.email || "";
+    if (!value) return;
 
     window.clearTimeout(Number(button.dataset.timer || 0));
-    const copied = await writeClipboard(email);
+    const copied = await writeClipboard(value);
     const iconHost = button.querySelector(".profile-icon");
+    const originalIcon = button.dataset.contactIcon || "mail";
 
     if (copied) {
       button.classList.add("copied");
       if (iconHost) iconHost.innerHTML = icon("check");
-      button.setAttribute("aria-label", t("copiedEmail", { email }));
-      button.title = t("copiedEmail", { email });
+      button.setAttribute("aria-label", contactCopyMessage(button, true));
+      button.title = contactCopyMessage(button, true);
     } else {
       button.classList.remove("copied");
-      if (iconHost) iconHost.innerHTML = icon("mail");
+      if (iconHost) iconHost.innerHTML = icon(originalIcon);
       button.setAttribute("aria-label", t("copyFailed"));
       button.title = t("copyFailed");
     }
@@ -2466,9 +2602,9 @@
       window.setTimeout(() => {
         button.classList.remove("copied");
         if (!button.isConnected) return;
-        if (iconHost) iconHost.innerHTML = icon("mail");
-        button.setAttribute("aria-label", t("copyEmail", { email }));
-        button.title = t("copyEmail", { email });
+        if (iconHost) iconHost.innerHTML = icon(originalIcon);
+        button.setAttribute("aria-label", contactCopyMessage(button, false));
+        button.title = contactCopyMessage(button, false);
       }, 1700)
     );
   }
@@ -2540,6 +2676,8 @@
     } else if (isSettingsRootRoute()) {
       showSettings({ animate: false });
     } else if (activeSlug && postsBySlug.has(activeSlug)) {
+      const target = postHash(activeSlug);
+      if (location.hash !== target) replaceHash(target);
       showPost(activeSlug);
     } else if (postOrder.length) {
       showPost(postOrder[0]);
@@ -2675,10 +2813,7 @@
 
   function setLanguage(next) {
     if (!SUPPORTED_LANGUAGES.includes(next) || next === language) return;
-    language = next;
-    storageSet(STORAGE_KEYS.language, next);
-    htmlEl.lang = next;
-    applyStaticLanguage();
+    if (!adoptLanguage(next)) return;
     refreshViewForLanguage();
     applySidebarState();
 
@@ -2789,9 +2924,9 @@
         return;
       }
 
-      const emailCard = event.target.closest(".email-link");
-      if (emailCard) {
-        handleCopyEmail(emailCard);
+      const contactCard = event.target.closest(".contact-link, .email-link");
+      if (contactCard) {
+        handleCopyContact(contactCard);
         return;
       }
 

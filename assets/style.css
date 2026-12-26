@@ -33,6 +33,7 @@
   --brand-domino-tim: #175676;
   --brand-hevesh5: #4f46e5;
   --brand-wechat: #008a45;
+  --brand-qq: #0052d4;
 
   /* H5 spectral glyph: deeper tones keep ≥3:1 contrast on the light circle. */
   --ref-h5-gold: #b36a00;
@@ -115,6 +116,7 @@ html[data-theme="dark"] {
   --brand-domino-tim: #8fd3f4;
   --brand-hevesh5: #a5b4fc;
   --brand-wechat: #7fe0a6;
+  --brand-qq: #9ec5ff;
 
   /* Brighter spectral tones retain the same contrast on the dark circle. */
   --ref-h5-gold: #ffc857;
@@ -2064,27 +2066,10 @@ button.model-identity:active {
     background-color 0.18s var(--ease);
 }
 
-/* Reference web pages use the same account-card layout: a tinted circular
-   site icon on the left with the title and domain stacked to its right.
-   Email keeps the profile-card order and turns the whole card into a copy
-   action, using MD3 list geometry: a 40px image/avatar, a 24px glyph, and a
-   56px container for the single-line email item. */
-.md .email-link .profile-icon {
-  width: 40px;
-  height: 40px;
-}
-
-.md .email-link .profile-icon .ic {
-  width: 24px;
-  height: 24px;
-}
-
-.md .email-link {
-  min-height: 56px;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-
+/* Reference pages and contact details share the account-card geometry.
+   Contact cards are buttons, so they keep the full link-card shape (74px on
+   desktop, 64px on narrow screens) with a tinted circular icon and two text
+   rows; clicking copies the value. */
 .md button.profile-link {
   width: 100%;
   font: inherit;
@@ -2160,6 +2145,16 @@ button.model-identity:active {
 
 .md .reference-link[data-reference-icon="wechat"] {
   --profile-color: var(--brand-wechat);
+}
+
+/* Click-to-copy contact cards: QQ uses the official blue penguin silhouette,
+   while email uses the theme's primary tone and the rounded envelope glyph. */
+.md .contact-link[data-contact-type="qq"] {
+  --profile-color: var(--brand-qq);
+}
+
+.md .contact-link[data-contact-type="email"] {
+  --profile-color: var(--primary);
 }
 
 /* The leaning domino mark is optically wider than the square UI glyphs, so it
@@ -3067,11 +3062,6 @@ button.model-identity:active {
 
   .md .reference-link--right {
     padding: 6px 6px 6px 10px;
-  }
-
-  .md .email-link {
-    min-height: 56px;
-    padding: 7px 10px 7px 8px;
   }
 
   .md .profile-icon {
