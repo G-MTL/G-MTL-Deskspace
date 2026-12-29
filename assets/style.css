@@ -34,6 +34,7 @@
   --brand-hevesh5: #4f46e5;
   --brand-wechat: #008a45;
   --brand-qq: #0052d4;
+  --brand-discord: #5865f2;
 
   /* H5 spectral glyph: deeper tones keep ≥3:1 contrast on the light circle. */
   --ref-h5-gold: #b36a00;
@@ -117,6 +118,7 @@ html[data-theme="dark"] {
   --brand-hevesh5: #a5b4fc;
   --brand-wechat: #7fe0a6;
   --brand-qq: #9ec5ff;
+  --brand-discord: #b4c0ff;
 
   /* Brighter spectral tones retain the same contrast on the dark circle. */
   --ref-h5-gold: #ffc857;
@@ -2134,7 +2136,7 @@ button.model-identity:active {
 }
 
 /* Brand hues preserve each original website icon inside the shared MD3 tonal
-   circle: deep domino blue, the H5 spectrum, and WeChat green. */
+   circle: deep domino blue, the H5 spectrum, WeChat green, and Discord blurple. */
 .md .reference-link[data-reference-icon="domino-tim"] {
   --profile-color: var(--brand-domino-tim);
 }
@@ -2145,6 +2147,10 @@ button.model-identity:active {
 
 .md .reference-link[data-reference-icon="wechat"] {
   --profile-color: var(--brand-wechat);
+}
+
+.md .reference-link[data-reference-icon="discord"] {
+  --profile-color: var(--brand-discord);
 }
 
 /* Click-to-copy contact cards: QQ uses the official blue penguin silhouette,
@@ -2165,13 +2171,19 @@ button.model-identity:active {
 }
 
 /* Optical sizing for the denser brand marks: the H5 monoline needs extra
-   weight to read at card size, and the wide WeChat bubbles balance it. */
+   weight to read at card size, the wide WeChat bubbles balance it, and
+   Discord's Clyde mark fills its 24-unit box to optically match them. */
 .md .reference-link[data-reference-icon="hevesh5"] .profile-icon .ic {
   width: 30px;
   height: 30px;
 }
 
 .md .reference-link[data-reference-icon="wechat"] .profile-icon .ic {
+  width: 28px;
+  height: 28px;
+}
+
+.md .reference-link[data-reference-icon="discord"] .profile-icon .ic {
   width: 28px;
   height: 28px;
 }

@@ -190,11 +190,18 @@
           file: "到底谁还搞个人博客啊.md",
         },
         {
-          type: "post",
-          slug: "2027-hyperlink-xc-gala-guide",
-          file: "2027超连锁新春晚会投稿必读.md",
-          fileEn: "2027超连锁新春晚会投稿必读.en.md",
-          titleEn: "Submission Guide for 2027 Hyperlink X.C. Gala",
+          type: "folder",
+          id: "submissions",
+          name: "征稿公告",
+          children: [
+            {
+              type: "post",
+              slug: "2027-hyperlink-chunjie-gala-guide",
+              file: "征稿公告/2027超连锁新春晚会投稿必读.md",
+              fileEn: "征稿公告/2027超连锁新春晚会投稿必读.en.md",
+              titleEn: "Submission Guide for 2027 Hyperlink Chunjie Gala",
+            },
+          ],
         },
         {
           type: "folder",
@@ -243,9 +250,9 @@
   // 旧地址或迁移前的 slug 仍可访问，路由时会替换成当前的规范地址。
   const POST_SLUG_ALIASES = {
     "domino-basic-wall-part-1": "alternating-domino-wall",
-    "2027-hyperlink-chunjie-gala-guide": "2027-hyperlink-xc-gala-guide",
-    "2027-superchain-gala-guide": "2027-hyperlink-xc-gala-guide",
-    "gala-guide": "2027-hyperlink-xc-gala-guide",
+    "2027-hyperlink-xc-gala-guide": "2027-hyperlink-chunjie-gala-guide",
+    "2027-superchain-gala-guide": "2027-hyperlink-chunjie-gala-guide",
+    "gala-guide": "2027-hyperlink-chunjie-gala-guide",
   };
 
   function pruneEmptyFolders(nodes) {
@@ -258,7 +265,7 @@
 
   const VISIBLE_TREE = HIDE_EMPTY_FOLDERS ? pruneEmptyFolders(TREE) : TREE;
 
-  const DEFAULT_EXPANDED = ["root", "domino-tutorials", "theme"];
+  const DEFAULT_EXPANDED = ["root", "submissions", "domino-tutorials", "theme"];
   const STORAGE_KEYS = {
     folders: "zydesk-framework-folders",
     collapsed: "zydesk-framework-sidebar-collapsed",
@@ -282,9 +289,19 @@
     tree: document.getElementById("tree"),
     article: document.getElementById("article"),
     themeColorMeta: document.getElementById("themeColorMeta"),
+    pageDescriptionMetas: document.querySelectorAll("meta[data-page-description]"),
     main: document.getElementById("main"),
     settingsLink: document.getElementById("settingsLink"),
   };
+
+  const DEFAULT_PAGE_DESCRIPTION =
+    "重原的桌面（G-MTL's Deskspace）——一个安静的个人博客框架。";
+  const DESCRIPTION_BLOCK_TAGS = new Set([
+    "ADDRESS", "ARTICLE", "ASIDE", "BLOCKQUOTE", "BR", "DD", "DIV", "DL", "DT",
+    "FIGCAPTION", "FIGURE", "FOOTER", "FORM", "H1", "H2", "H3", "H4", "H5", "H6",
+    "HEADER", "HR", "LI", "MAIN", "NAV", "OL", "P", "PRE", "SECTION", "TABLE",
+    "TBODY", "TD", "TFOOT", "TH", "THEAD", "TR", "UL",
+  ]);
 
   /* ------------------------------------------------------------------------
      Tree index
@@ -434,13 +451,15 @@
     xiaohongshu: { labelKey: "platformXiaohongshu", icon: "xiaohongshu" },
     douyin: { labelKey: "platformDouyin", icon: "douyin" },
   };
-  // Brand marks redrawn as rounded vector glyphs for the reference cards.
+  // Brand marks normalized as rounded monochrome vector glyphs for the reference cards.
   // Each keeps the silhouette and hue of the original website icon, while the
   // tonal circle, optical sizing, and state layers follow the MD3 card system.
   const REFERENCE_ICON_NAMES = {
     "domino-tim.de": "domino-tim",
     "hevesh5.com": "hevesh5",
     "mp.weixin.qq.com": "wechat",
+    "discord.gg": "discord",
+    "discord.com": "discord",
   };
   const videoMetaCache = new Map();
   let bilibiliJsonpCounter = 0;
@@ -840,61 +859,109 @@
   /* ------------------------------------------------------------------------
      Reference web pages and email cards
      ------------------------------------------------------------------------ */
-  function parseEmailLine(line) {
-    const trimmed = normalizeLinkLine(line);
-    if (!trimmed) return null;
+  const QQ_NUMBER_RE = /^[1-9]\d{4,11}$/;
+  const QQ_LABEL_RE = /^(?:qq|qq号|腾讯qq)$/i;
+  const EMAIL_ADDRESS_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-    // [label](address) or [label](address)(display name).
-    const link = trimmed.match(
-      /^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)(?:\s*\(([^()]*)\))?$/
-    );
-    if (!link) return null;
-
-    let email = link[2].trim();
+  function normalizeContactEmail(rawValue) {
+    let email = String(rawValue || "").trim();
     if (/^mailto:/i.test(email)) email = email.slice(7);
     try {
       email = decodeURIComponent(email);
     } catch (error) {
       // Keep the raw address if it contains a stray percent escape.
     }
-    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return null;
-
-    const label = link[1].trim();
-    const name = (link[3] || "").trim();
-    return {
-      type: "email",
-      email,
-      value: email,
-      label,
-      name,
-      meta: name || label || "邮箱",
-    };
+    return EMAIL_ADDRESS_RE.test(email) ? email : null;
   }
 
-  function parseQQLine(line) {
-    const trimmed = normalizeLinkLine(line);
-    if (!trimmed) return null;
+  // One editor line can hold several contact cards. The first entry is
+  // labelled, [QQ](number)(name) or [邮箱](address)(name); following entries
+  // may drop the label, as in [QQ](number)(name)(other number)(other name).
+  // Editors may escape the following opening parentheses with backslashes.
+  function tokenizeContactLine(line) {
+    const tokens = [];
+    let index = 0;
+    while (index < line.length) {
+      if (/\s/.test(line[index])) {
+        index += 1;
+        continue;
+      }
+      const open = line[index];
+      const close = open === "[" ? "]" : open === "(" ? ")" : "";
+      if (!close) return null;
+      const end = line.indexOf(close, index + 1);
+      if (end === -1) return null;
+      const content = line.slice(index + 1, end).trim();
+      if (!content || content.includes(open) || content.includes("[") || content.includes("]")) {
+        return null;
+      }
+      tokens.push({ kind: open === "[" ? "label" : "value", text: content });
+      index = end + 1;
+    }
+    return tokens;
+  }
 
-    // [QQ](number)(display name): the trailing name is optional.
-    const link = trimmed.match(/^\[([^\]]*)\]\(([^)\s]+)\)(?:\s*\(([^()]*)\))?$/);
-    if (!link) return null;
-    const label = link[1].trim();
-    const qq = link[2].trim();
-    if (!/^(?:qq|qq号|腾讯qq)$/i.test(label) || !/^[1-9]\d{4,11}$/.test(qq)) return null;
+  function contactFromParts(label, rawValue, name) {
+    let type = "";
+    let value = "";
+    let email = "";
 
-    const name = (link[3] || "").trim();
-    return {
-      type: "qq",
-      qq,
-      value: qq,
-      label,
-      name,
-      meta: name || label,
-    };
+    if (label !== null && QQ_LABEL_RE.test(label)) {
+      if (!QQ_NUMBER_RE.test(rawValue)) return null;
+      type = "qq";
+      value = rawValue;
+    } else {
+      const address = normalizeContactEmail(rawValue);
+      if (address) {
+        type = "email";
+        value = address;
+        email = address;
+      } else if (label === null && QQ_NUMBER_RE.test(rawValue)) {
+        type = "qq";
+        value = rawValue;
+      } else {
+        return null;
+      }
+    }
+
+    const fallbackLabel = type === "email" ? "邮箱" : "QQ";
+    const shownLabel = label === null ? fallbackLabel : label;
+    const contact = { type, value, label: shownLabel, name, meta: name || shownLabel };
+    if (type === "email") contact.email = email;
+    else contact.qq = value;
+    return contact;
   }
 
   function parseContactLine(line) {
-    return parseQQLine(line) || parseEmailLine(line);
+    const normalized = normalizeLinkLine(line).replace(/\\+\(/g, "(").replace(/\\+\)/g, ")");
+    if (!normalized) return null;
+    const tokens = tokenizeContactLine(normalized);
+    if (!tokens || !tokens.length) return null;
+
+    const contacts = [];
+    let index = 0;
+    while (index < tokens.length) {
+      let label = null;
+      if (tokens[index].kind === "label") {
+        label = tokens[index].text;
+        index += 1;
+      }
+      if (index >= tokens.length || tokens[index].kind !== "value") return null;
+      const value = tokens[index].text;
+      index += 1;
+
+      // The display name stays optional and is the next parenthesized value.
+      let name = "";
+      if (index < tokens.length && tokens[index].kind === "value") {
+        name = tokens[index].text;
+        index += 1;
+      }
+
+      const contact = contactFromParts(label, value, name);
+      if (!contact) return null;
+      contacts.push(contact);
+    }
+    return contacts.length ? contacts : null;
   }
 
   function parseReferenceLine(line) {
@@ -915,16 +982,21 @@
     const link = trimmed.match(
       /^\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)(?:\s*\{([^{}]*)\})?$/
     );
-    if (!link) return null;
+    // Some editors export a titled web link as (title)(URL) instead of
+    // [title](URL). Accept that form for the same reference card.
+    const legacyLink = link
+      ? null
+      : trimmed.match(/^\(([^()]*)\)\(((?:https?:)?\/\/[^()\s]+)\)$/);
+    if (!link && !legacyLink) return null;
 
     let style = "account";
-    if (link[3] !== undefined) {
+    if (link && link[3] !== undefined) {
       const modifier = link[3].match(/^\s*style\s*=\s*(account|right)\s*$/i);
       if (!modifier) return null;
       style = modifier[1].toLowerCase();
     }
 
-    const value = normalizeProfileUrl(link[2]);
+    const value = normalizeProfileUrl(link ? link[2] : legacyLink[2]);
     if (!/^(?:https?:)?\/\//i.test(value)) return null;
 
     let url;
@@ -938,7 +1010,7 @@
     const host = url.hostname.replace(/^www\./i, "");
     return {
       url: url.href,
-      title: link[1].trim() || host,
+      title: (link ? link[1] : legacyLink[1]).trim() || host,
       host,
       style,
     };
@@ -1679,7 +1751,7 @@
 
       const contactBlock = parseContactLine(lines[index]);
       if (contactBlock) {
-        items.push(contactCardHtml(contactBlock));
+        items.push(contactBlock.map((contact) => contactCardHtml(contact)).join(""));
         index += 1;
         continue;
       }
@@ -2322,6 +2394,45 @@
     if (window.ZydeskModelViewer) window.ZydeskModelViewer.disposeAll();
   }
 
+  // Link-preview descriptions use the article's own plain text. The clone
+  // leaves the visible article untouched and drops UI-only chrome that is not
+  // part of the author's body copy (video metadata, model controls, code
+  // toolbar labels). The H1 stays separate because it is already the title.
+  function descriptionTextFromNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    if (node.matches("script, style, template, noscript")) return "";
+    if (node.tagName === "IMG") return node.getAttribute("alt") || "";
+    const inner = Array.from(node.childNodes, descriptionTextFromNode).join("");
+    return DESCRIPTION_BLOCK_TAGS.has(node.tagName) ? ` ${inner} ` : inner;
+  }
+
+  function normalizePageDescription(value) {
+    return String(value || "").replace(/\s+/g, " ").trim();
+  }
+
+  function articleDescriptionFromRoot(root) {
+    if (!root) return "";
+    const clone = root.cloneNode(true);
+    const title = clone.querySelector(":scope > h1");
+    if (title) title.remove();
+
+    clone.querySelectorAll(".video-card").forEach((card) => card.remove());
+    clone.querySelectorAll(".model-viewer").forEach((viewer) => {
+      const modelTitle = viewer.querySelector(".model-title");
+      viewer.replaceWith(
+        document.createTextNode(modelTitle ? ` ${modelTitle.textContent} ` : " ")
+      );
+    });
+    clone.querySelectorAll(".code-head").forEach((toolbar) => toolbar.remove());
+    return normalizePageDescription(descriptionTextFromNode(clone));
+  }
+
+  function setPageDescription(value) {
+    const description = normalizePageDescription(value) || DEFAULT_PAGE_DESCRIPTION;
+    dom.pageDescriptionMetas.forEach((meta) => meta.setAttribute("content", description));
+  }
+
   function showSettingsPage(section, options = {}) {
     disposeModelViewers();
     if (section !== "theme" && section !== "language") {
@@ -2330,6 +2441,7 @@
     }
 
     activeSlug = null;
+    setPageDescription("");
     renderTree();
     dom.settingsLink.setAttribute("aria-current", "page");
     const sectionTitle = t(section === "theme" ? "appearance" : "language");
@@ -2347,6 +2459,7 @@
   function showSettings(options = {}) {
     disposeModelViewers();
     activeSlug = null;
+    setPageDescription("");
     renderTree();
     dom.settingsLink.setAttribute("aria-current", "page");
     dom.topCrumb.innerHTML =
@@ -2362,6 +2475,7 @@
   function showEmpty() {
     disposeModelViewers();
     activeSlug = null;
+    setPageDescription("");
     dom.settingsLink.removeAttribute("aria-current");
     renderTree();
     dom.article.className = "article empty";
@@ -2377,6 +2491,7 @@
 
   function showMissingContent(post) {
     disposeModelViewers();
+    setPageDescription("");
     dom.article.className = "article empty";
     dom.article.innerHTML = `<div class="empty-state">
       <div class="empty-inner">
@@ -2420,6 +2535,7 @@
     document.title = `${postTitle(post)} · ${t("siteFullName")}`;
 
     dom.article.className = "article empty";
+    setPageDescription("");
     dom.article.innerHTML = `<div class="empty-state">
       <div class="empty-inner">
         <p class="empty-text">${escapeHtml(t("loadingContent", { name: postTitle(post) }))}</p>
@@ -2435,6 +2551,7 @@
 
     dom.article.className = "article";
     dom.article.innerHTML = `<div class="md">${renderMarkdown(markdown)}</div>`;
+    setPageDescription(articleDescriptionFromRoot(dom.article.querySelector(".md")));
     hydrateVideoCards(dom.article);
     hydrateModelViewers(dom.article);
     animateArticle();
